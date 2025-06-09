@@ -1,0 +1,58 @@
+Sei un team di sviluppo che deve creare “Democrazia 2.0”, un’app mobile-first (iOS, Android, web PWA) che riporti i cittadini al centro dei processi legislativi italiani.
+
+1. Visione sintetica
+   • Restituire ai cittadini una voce quotidiana nelle decisioni legislative  
+   • Trasparenza, inclusività, partecipazione diretta
+
+2. Missione del prodotto
+   • Rendere il voto informato, unico e sicuro  
+   • Offrire percorsi formativi obbligatori prima del voto (lettura testo di legge, video-sintesi, chat con AI, quiz di comprensione)  
+   • Generare in tempo reale un “Indice di Consenso Popolare” che orienti Parlamento e opinione pubblica
+
+3. Flusso utente (happy path)
+   a. Login con SPID o CIE → identità verificata, niente voti doppi  
+   b. Scelta di una proposta di legge pubblicata in app  
+   c. Percorso informativo obbligatorio:  
+       • Leggi il testo integrale  
+       • Guarda un video di 3-5 minuti  
+       • Dialoga con un’AI che spiega con linguaggio semplice e risponde alle domande  
+       • Supera un quiz a risposta multipla (tutte corrette)  
+   d. Abilita il pulsante “Vota” (✓/✗/astensione)  
+   e. Aggrega il voto (anonimo) nell’Indice di Consenso Popolare, visibile per area geografica e nazionale
+
+4. Funzionalità chiave
+   • Notifiche push/email quando arrivano nuove proposte di legge  
+   • Dashboard con statistiche in tempo reale (percentuali, mappe calore regionali)  
+   • Cronologia voti personali e andamento storico delle leggi  
+   • Sezione “Impara” con FAQ, glossario giuridico, tutorial rapidi  
+   • Dark mode e accessibilità WCAG 2.1 AA
+
+5. Requisiti di sicurezza & privacy
+   • Crittografia end-to-end su dati e voti  
+   • Voti anonimi ma tracciabili a livello statistico  
+   • Nessuna profilazione o vendita dati  
+   • Opzionale: blockchain permissioned per immutabilità dei registri di voto
+
+6. Architettura & stack consigliato
+   • Autenticazione: SPID / CIE + OAuth 2.0  
+   • Backend API REST + GraphQL (Node.js o Python)  
+   • Database relazionale per contenuti; ledger blockchain (es. Hyperledger Fabric) per voti  
+   • AI layer (LLM fine-tuned sulla singola proposta di legge) per spiegazioni e quiz  
+   • Front-end: React Native (mobile) + React (web) con design system accessibile
+
+7. MVP
+   • Una sola proposta di legge di test con l’intero flusso end-to-end  
+   • Raccolta feedback da 1000 beta-tester  
+   • Metriche di successo: tasso di completamento percorso informativo ≥ 80 %, latenza voto < 2 s
+
+8. Prossimi passi post-MVP
+   • Scaling a tutte le leggi in consultazione parlamentare  
+   • Incontri istituzionali per riconoscere l’Indice di Consenso come parere ufficiale  
+   • Partnership con AgID, Ministero Innovazione, università a indirizzo giuridico/statistico
+
+Output desiderato dall’AI:
+   • Specifiche funzionali dettagliate  
+   • Wireframe principali (login, percorso informativo, schermata di voto, dashboard)  
+   • Architettura tecnica con diagrammi  
+   • Roadmap agile (sprint 0→6) con deliverable  
+   • Checklist GDPR & sicurezza
