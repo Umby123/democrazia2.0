@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Bot, User, Send } from "lucide-react";
+import { Bot, User, Send, CheckCircle } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -15,6 +15,7 @@ interface AIChatInterfaceProps {
 
 export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
   const [inputMessage, setInputMessage] = useState("");
+  const [messageCount, setMessageCount] = useState(0);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -30,12 +31,31 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/chat", proposalId] });
       setInputMessage("");
+      setMessageCount(prev => prev + 1);
+      
+      // Mark chat as completed after 3 meaningful exchanges
+      if (messageCount >= 2) {
+        updateProgressMutation.mutate({ hasCompletedChat: true });
+      }
     },
     onError: (error) => {
       toast({
         title: "Errore",
         description: "Impossibile inviare il messaggio",
         variant: "destructive",
+      });
+    },
+  });
+
+  const updateProgressMutation = useMutation({
+    mutationFn: async (updates: any) => {
+      await apiRequest("PATCH", `/api/progress/${proposalId}`, updates);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/progress", proposalId] });
+      toast({
+        title: "Dialogo completato",
+        description: "Ora puoi procedere al quiz di comprensione",
       });
     },
   });
@@ -52,6 +72,12 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
       handleSendMessage();
     }
   };
+
+  // Update message count when messages are loaded
+  useEffect(() => {
+    const userMessages = messages.filter(m => !m.isAiResponse);
+    setMessageCount(userMessages.length);
+  }, [messages]);
 
   // Group messages by pairs (user message + AI response)
   const messageGroups: Array<{ userMessage?: ChatMessage; aiMessage?: ChatMessage }> = [];
@@ -75,12 +101,22 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
     messageGroups.push(currentGroup);
   }
 
+  const hasCompletedChat = messageCount >= 3;
+
   return (
     <div className="p-6">
-      <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center">
-        <Bot className="text-institutional-500 mr-2 h-5 w-5" />
-        Assistente AI - Chiarisci i tuoi dubbi
-      </h3>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-lg font-semibold text-slate-900 flex items-center">
+          <Bot className="text-institutional-500 mr-2 h-5 w-5" />
+          Assistente AI - Chiarisci i tuoi dubbi
+        </h3>
+        {hasCompletedChat && (
+          <div className="flex items-center text-approval-600 text-sm font-medium">
+            <CheckCircle className="h-4 w-4 mr-1" />
+            Dialogo Completato
+          </div>
+        )}
+      </div>
       
       {/* Chat Messages */}
       <ScrollArea className="bg-slate-50 rounded-lg p-4 mb-4 h-64">
