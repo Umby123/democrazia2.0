@@ -1,10 +1,12 @@
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Check, FileText, Video, Bot, HelpCircle, Lock } from "lucide-react";
+import { Check, FileText, Video, Bot, HelpCircle, Lock, Eye, EyeOff } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import QuizInterface from "./quiz-interface";
 import type { Proposal, UserProgress } from "@shared/schema";
 
 interface EducationalProgressProps {
@@ -13,6 +15,8 @@ interface EducationalProgressProps {
 }
 
 export default function EducationalProgress({ proposal, progress }: EducationalProgressProps) {
+  const [showFullText, setShowFullText] = useState(false);
+  const [showQuiz, setShowQuiz] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -38,6 +42,11 @@ export default function EducationalProgress({ proposal, progress }: EducationalP
 
   const handleMarkVideoWatched = () => {
     updateProgressMutation.mutate({ hasWatchedVideo: true });
+  };
+
+  const handleQuizCompleted = () => {
+    updateProgressMutation.mutate({ hasPassedQuiz: true });
+    setShowQuiz(false);
   };
 
   const hasReadFullText = progress?.hasReadFullText || false;
@@ -68,9 +77,21 @@ export default function EducationalProgress({ proposal, progress }: EducationalP
             {hasReadFullText ? (
               <span className="text-approval-600">Completato</span>
             ) : (
-              <Button size="sm" onClick={handleMarkAsRead} disabled={updateProgressMutation.isPending}>
-                Segna come letto
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => setShowFullText(!showFullText)}
+                >
+                  {showFullText ? <EyeOff className="h-4 w-4 mr-1" /> : <Eye className="h-4 w-4 mr-1" />}
+                  {showFullText ? 'Nascondi' : 'Leggi'}
+                </Button>
+                {showFullText && (
+                  <Button size="sm" onClick={handleMarkAsRead} disabled={updateProgressMutation.isPending}>
+                    Segna come letto
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </div>
