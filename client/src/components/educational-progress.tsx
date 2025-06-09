@@ -157,7 +157,13 @@ export default function EducationalProgress({ proposal, progress }: EducationalP
             {hasPassedQuiz ? (
               <span className="text-approval-600">Completato</span>
             ) : hasCompletedChat ? (
-              <span className="text-institutional-600">Disponibile</span>
+              <Button 
+                size="sm" 
+                onClick={() => setShowQuiz(!showQuiz)}
+                className="bg-institutional-500 hover:bg-institutional-600"
+              >
+                {showQuiz ? 'Nascondi Quiz' : 'Inizia Quiz'}
+              </Button>
             ) : (
               <span className="text-slate-500">Bloccato</span>
             )}
@@ -173,6 +179,24 @@ export default function EducationalProgress({ proposal, progress }: EducationalP
         </div>
         <Progress value={progressPercentage} className="h-2" />
       </div>
+
+      {/* Full Text Display */}
+      {showFullText && (
+        <div className="mt-6 p-4 bg-slate-50 border border-slate-200 rounded-lg">
+          <h4 className="font-semibold text-slate-900 mb-3">Testo Integrale della Proposta</h4>
+          <div className="prose prose-sm max-w-none text-slate-700 whitespace-pre-line">
+            {proposal.fullText}
+          </div>
+        </div>
+      )}
+
+      {/* Quiz Interface */}
+      {showQuiz && hasCompletedChat && (
+        <QuizInterface 
+          proposalId={proposal.id} 
+          onQuizCompleted={handleQuizCompleted}
+        />
+      )}
     </div>
   );
 }
