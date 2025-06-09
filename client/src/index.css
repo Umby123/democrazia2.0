@@ -1,0 +1,179 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: hsl(0, 0%, 100%);
+  --foreground: hsl(222, 84%, 5%);
+  --muted: hsl(210, 40%, 98%);
+  --muted-foreground: hsl(215, 16%, 47%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(222, 84%, 5%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(222, 84%, 5%);
+  --border: hsl(214, 32%, 91%);
+  --input: hsl(214, 32%, 91%);
+  --primary: hsl(221, 83%, 53%);
+  --primary-foreground: hsl(210, 40%, 98%);
+  --secondary: hsl(210, 40%, 96%);
+  --secondary-foreground: hsl(222, 47%, 11%);
+  --accent: hsl(210, 40%, 96%);
+  --accent-foreground: hsl(222, 47%, 11%);
+  --destructive: hsl(0, 84%, 60%);
+  --destructive-foreground: hsl(210, 40%, 98%);
+  --ring: hsl(221, 83%, 53%);
+  --radius: 0.75rem;
+  
+  /* Institutional colors */
+  --institutional-50: hsl(214, 100%, 97%);
+  --institutional-100: hsl(214, 95%, 93%);
+  --institutional-500: hsl(221, 83%, 53%);
+  --institutional-600: hsl(224, 76%, 48%);
+  --institutional-700: hsl(226, 71%, 40%);
+  
+  /* Approval colors */
+  --approval-50: hsl(151, 81%, 96%);
+  --approval-100: hsl(149, 80%, 90%);
+  --approval-500: hsl(160, 84%, 39%);
+  --approval-600: hsl(158, 64%, 52%);
+  
+  /* Rejection colors */
+  --rejection-50: hsl(0, 86%, 97%);
+  --rejection-100: hsl(0, 93%, 94%);
+  --rejection-500: hsl(0, 84%, 60%);
+  --rejection-600: hsl(0, 84%, 60%);
+}
+
+.dark {
+  --background: hsl(222, 84%, 5%);
+  --foreground: hsl(210, 40%, 98%);
+  --muted: hsl(217, 33%, 17%);
+  --muted-foreground: hsl(215, 20%, 65%);
+  --popover: hsl(222, 84%, 5%);
+  --popover-foreground: hsl(210, 40%, 98%);
+  --card: hsl(222, 84%, 5%);
+  --card-foreground: hsl(210, 40%, 98%);
+  --border: hsl(217, 33%, 17%);
+  --input: hsl(217, 33%, 17%);
+  --primary: hsl(221, 83%, 53%);
+  --primary-foreground: hsl(210, 40%, 98%);
+  --secondary: hsl(217, 33%, 17%);
+  --secondary-foreground: hsl(210, 40%, 98%);
+  --accent: hsl(217, 33%, 17%);
+  --accent-foreground: hsl(210, 40%, 98%);
+  --destructive: hsl(0, 62%, 30%);
+  --destructive-foreground: hsl(210, 40%, 98%);
+  --ring: hsl(221, 83%, 53%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+}
+
+/* Custom utility classes */
+.text-institutional-500 {
+  color: var(--institutional-500);
+}
+
+.text-institutional-600 {
+  color: var(--institutional-600);
+}
+
+.text-institutional-700 {
+  color: var(--institutional-700);
+}
+
+.bg-institutional-50 {
+  background-color: var(--institutional-50);
+}
+
+.bg-institutional-100 {
+  background-color: var(--institutional-100);
+}
+
+.bg-institutional-500 {
+  background-color: var(--institutional-500);
+}
+
+.bg-institutional-600 {
+  background-color: var(--institutional-600);
+}
+
+.border-institutional-200 {
+  border-color: hsl(214, 32%, 91%);
+}
+
+.text-approval-500 {
+  color: var(--approval-500);
+}
+
+.text-approval-600 {
+  color: var(--approval-600);
+}
+
+.bg-approval-50 {
+  background-color: var(--approval-50);
+}
+
+.bg-approval-100 {
+  background-color: var(--approval-100);
+}
+
+.bg-approval-500 {
+  background-color: var(--approval-500);
+}
+
+.text-rejection-500 {
+  color: var(--rejection-500);
+}
+
+.text-rejection-600 {
+  color: var(--rejection-600);
+}
+
+.bg-rejection-50 {
+  background-color: var(--rejection-50);
+}
+
+.bg-rejection-100 {
+  background-color: var(--rejection-100);
+}
+
+.bg-rejection-500 {
+  background-color: var(--rejection-500);
+}
+
+.hover\:bg-institutional-600:hover {
+  background-color: var(--institutional-600);
+}
+
+.border-institutional-200 {
+  border-color: var(--institutional-100);
+}
+
+.border-yellow-200 {
+  border-color: hsl(48, 96%, 89%);
+}
+
+.bg-yellow-50 {
+  background-color: hsl(55, 92%, 95%);
+}
+
+.text-yellow-600 {
+  color: hsl(45, 93%, 47%);
+}
+
+.text-yellow-800 {
+  color: hsl(35, 92%, 33%);
+}
+
+.bg-yellow-500 {
+  background-color: hsl(45, 93%, 47%);
+}
