@@ -84,15 +84,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const proposalId = parseInt(req.params.proposalId);
       const updates = req.body;
-      
-      const progress = await storage.updateUserProgress(userId, proposalId, updates);
-      
+
+      let progress = await storage.updateUserProgress(userId, proposalId, updates);
+
       // Check if user can now vote
-      if (progress.hasReadFullText && progress.hasWatchedVideo && 
+      if (progress.hasReadFullText && progress.hasWatchedVideo &&
           progress.hasCompletedChat && progress.hasPassedQuiz && !progress.canVote) {
-        await storage.updateUserProgress(userId, proposalId, { canVote: true });
+        progress = await storage.updateUserProgress(userId, proposalId, { canVote: true });
       }
-      
+
       res.json(progress);
     } catch (error) {
       console.error("Error updating progress:", error);
