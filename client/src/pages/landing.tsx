@@ -8,6 +8,7 @@ import { Vote, Users, Shield, TrendingUp } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import logoDemocrazia from "@/assets/loghi/logo_nosfondo_democrazia.png";
+import logoCompleto from "@/assets/loghi/logo_completo_nosfondo_democrazia.png";
 
 export default function Landing() {
   const [email, setEmail] = useState("");
@@ -77,18 +78,20 @@ export default function Landing() {
       <section className="py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-12 items-center">
-            <div className="text-center lg:text-left">
+            <div className="text-center">
               <h1 className="text-4xl md:text-6xl font-bold text-slate-900 mb-6">
-                La tua voce conta
+                 La tua voce che conta
                 <span className="block text-institutional-500">nelle decisioni legislative</span>
               </h1>
-              <p className="text-xl text-slate-700 max-w-3xl mx-auto lg:mx-0 mb-5">
-                Democrazia 2.0 rende accessibile cio' che prima era ermetico: il testo di legge.
-                Qui impari, comprendi e poi esprimi il tuo orientamento in modo consapevole.
+              <p className="text-xl text-slate-700 max-w-3xl mx-auto mb-4">
+                Le leggi vengono approvate, i decreti entrano in vigore, ma l'opinione dei cittadini resta
+                frammentata, episodica, invisibile.
               </p>
-              <p className="text-base text-slate-600 max-w-3xl mx-auto lg:mx-0 mb-8">
-                E' una consultazione civica non vincolante, un vero termometro del consenso informato,
-                tema per tema, dettaglio per dettaglio.
+              <p className="text-base text-slate-600 max-w-3xl mx-auto mb-3">
+                Sondaggi, social, proteste: rumore, non misura.
+              </p>
+              <p className="text-base text-slate-600 max-w-3xl mx-auto mb-8">
+                Democrazia 2.0 nasce per colmare questo vuoto.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
                 <Button
@@ -174,14 +177,75 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Mission Section */}
+      <section className="py-16 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-4xl mx-auto text-center">
+            <img
+              src={logoCompleto}
+              alt="Democrazia 2.0"
+              className="h-[450px] w-auto mx-auto mb-4 -mt-24"
+            />
+            <h2 className="text-3xl font-bold text-slate-900 mb-4">
+              Misuriamo l'opinione pubblica nel tempo delle decisioni.
+            </h2>
+            <p className="text-slate-600 mb-8">
+              Democrazia 2.0 nasce per rendere visibile un consenso oggi frammentato.
+            </p>
+          </div>
+          <div className="max-w-4xl mx-auto">
+            <ul className="space-y-3 text-base text-slate-700 text-center">
+              <li>• Raccogliamo testi di legge e decreti ufficiali.</li>
+              <li>• Permettiamo ai cittadini di esprimere un voto consapevole.</li>
+              <li>• Distinguiamo tra <strong>orientamento civico (DDL)</strong> e <strong>giudizio politico (DL)</strong>.</li>
+              <li>• Rendiamo il risultato visibile e consultabile da tutti.</li>
+            </ul>
+            <p className="mt-6 text-center text-slate-700 font-semibold">
+              Nessun automatismo. Nessuna delega. Solo dati civici aperti.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* DDL vs DL Section */}
+      <section className="py-16 bg-slate-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <Card className="border-slate-200">
+              <CardHeader>
+                <CardTitle className="text-xl">DDL — Disegni di legge in discussione</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-slate-600 text-center">
+                <p>
+                  Il tuo voto indica un <strong>orientamento civico preventivo</strong>.
+                  Serve a mostrare cosa pensano i cittadini prima che una legge venga approvata.
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200">
+              <CardHeader>
+                <CardTitle className="text-xl">DL — Decreti-legge gia' in vigore</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-slate-600 text-center">
+                <p>
+                  Il tuo voto esprime un <strong>giudizio politico</strong>.
+                  Serve a valutare l'uso del potere d'urgenza, dopo che e' stato esercitato.
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
       {/* Features Section */}
       <section className="py-16 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <h2 className="text-3xl font-bold text-center text-slate-900 mb-4">
-            Perché è una svolta democratica
+            Come funziona Democrazia 2.0
           </h2>
           <p className="text-center text-slate-600 max-w-3xl mx-auto mb-12">
-            Un ponte tra cittadini e Parlamento: comprensione reale, dati di qualita' e partecipazione informata.
+            Un percorso semplice per trasformare il testo di legge in una scelta consapevole.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             <Card className="text-center">
@@ -243,42 +307,50 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Impact Section */}
+      {/* Memory Section */}
       <section className="py-16 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
-            <div>
+            <div className="text-center">
               <h3 className="text-2xl font-bold text-slate-900 mb-4">
-                Dal linguaggio tecnico alla comprensione civica
+                Il tuo voto non decide la legge.
+                <span className="block">Ma cambia la memoria democratica.</span>
               </h3>
               <p className="text-slate-600 mb-4 leading-relaxed">
-                Democrazia 2.0 forma cittadini consapevoli: non semplifica la legge, la rende leggibile.
-                L'AI lavora sul testo ufficiale e un breve test garantisce una comprensione minima prima del voto.
+                Democrazia 2.0 non sostituisce le istituzioni. Le affianca.
               </p>
               <p className="text-slate-600 leading-relaxed">
-                Questo crea un termometro del sentiment credibile, utile a misurare il consenso informato
-                sui temi reali e non sulle polemiche.
+                Ogni voto contribuisce a costruire uno storico pubblico: cosa pensavano i cittadini,
+                cosa hanno deciso le istituzioni, quando le due cose coincidono, quando no.
+              </p>
+              <p className="text-slate-600 mt-4 font-medium">
+                La democrazia non e' solo decisione. E' responsabilita' nel tempo.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-center">
-              <div className="bg-white rounded-xl p-6 border border-slate-200">
-                <div className="text-3xl font-bold text-institutional-500 mb-2">100%</div>
-                <div className="text-slate-600">Testo ufficiale al centro</div>
-              </div>
-              <div className="bg-white rounded-xl p-6 border border-slate-200">
-                <div className="text-3xl font-bold text-approval-500 mb-2">Qualita'</div>
-                <div className="text-slate-600">Voto consapevole prima di esprimersi</div>
-              </div>
-              <div className="bg-white rounded-xl p-6 border border-slate-200">
-                <div className="text-3xl font-bold text-blue-500 mb-2">24/7</div>
-                <div className="text-slate-600">Accesso sempre disponibile</div>
-              </div>
-              <div className="bg-white rounded-xl p-6 border border-slate-200">
-                <div className="text-3xl font-bold text-yellow-500 mb-2">Sentiment</div>
-                <div className="text-slate-600">Misurazione tema per tema</div>
-              </div>
+            <div className="bg-white rounded-xl p-6 border border-slate-200 text-center">
+              <h4 className="text-lg font-semibold text-slate-900 mb-3">Storico civico aperto</h4>
+              <ul className="space-y-3 text-slate-600">
+                <li>• Cosa pensavano i cittadini</li>
+                <li>• Cosa hanno deciso le istituzioni</li>
+                <li>• Dove si incontrano, dove si allontanano</li>
+                <li>• Confronto nel tempo, tema per tema</li>
+              </ul>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Manifesto Section */}
+      <section className="py-16 bg-slate-900 text-white">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <p className="text-2xl md:text-3xl font-semibold leading-relaxed">
+            Se il consenso resta invisibile,
+            <span className="block">la democrazia si indebolisce.</span>
+          </p>
+          <p className="text-base md:text-lg text-slate-200 mt-4 leading-relaxed">
+            Democrazia 2.0 rende visibile cio' che oggi manca: l'opinione dei cittadini
+            nel momento in cui le decisioni vengono prese.
+          </p>
         </div>
       </section>
 

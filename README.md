@@ -1,34 +1,49 @@
 # Democrazia 2.0
 
-Piattaforma di partecipazione legislativa digitale con percorso informativo, chat AI, quiz e voto.
+Piattaforma di partecipazione legislativa digitale con percorso informativo, chat AI, quiz e voto anonimo con ricevuta.
+
+## Perche esiste
+
+Democrazia 2.0 nasce per rendere accessibile il processo legislativo e ridurre la distanza tra cittadini e decisioni pubbliche.
+L'obiettivo e' creare un contesto informativo chiaro, verificabile e partecipativo, dove l'opinione pubblica si forma su dati reali e testi ufficiali.
+
+## Cosa fa
+
+- Importa automaticamente decreti legge (DL) e disegni di legge (DDL) da Camera e Senato via SPARQL.
+- Estrae e normalizza i testi completi (HTML/PDF) e tiene traccia degli aggiornamenti.
+- Offre un percorso informativo con chat AI e quiz su richiesta.
+- Consente il voto anonimo con hash e ricevuta verificabile.
+- Filtri e paginazione per stato, fonte, data e ricerca testuale.
 
 ## Stack
 
 - Frontend: React + Vite + Tailwind
-- Backend: Node.js + Express + WebSocket
-- Database: PostgreSQL + Drizzle ORM
-- Auth: OAuth GitHub (Passport)
+- Backend: Node.js + Express + WebSocket (ws)
+- Database: PostgreSQL + Drizzle ORM (driver pg)
+- Auth: JWT in cookie HttpOnly + GitHub OAuth opzionale
+- AI: OpenAI (opzionale)
 
 ## Avvio rapido (locale)
 
 Prerequisiti:
 - Node.js 20+
 - PostgreSQL 16+ (locale o Docker)
-- Un OAuth App GitHub
+- (Opzionale) GitHub OAuth App
+- (Opzionale) OpenAI API key
 
 1) Installa le dipendenze
 ```
 npm install
 ```
 
-2) Crea un file `.env` partendo da `.env.example`
+2) Crea un file `.env` partendo da `.env.exemple`
 
 3) (Opzionale) Avvia Postgres con Docker
 ```
 docker compose up -d
 ```
 
-4) Applica le migrazioni (schema + seed admin)
+4) Applica le migrazioni
 ```
 npm run db:migrate
 ```
@@ -40,21 +55,41 @@ npm run dev
 
 L'app ascolta su `http://localhost:5000`.
 
+## Credenziali admin (dev)
+
+Al primo avvio viene creato un utente admin locale:
+- Email: `admin@democrazia.it`
+- Password: `Democrazia2.0`
+
 ## Variabili d'ambiente
 
-Obbligatorie:
+Obbligatorie (sempre):
 - `DATABASE_URL`
+- `JWT_SECRET`
+
+Obbligatorie (per il voto anonimo):
+- `VOTE_HASH_SECRET` (in alternativa usa `JWT_SECRET`)
+
+Obbligatorie solo se abiliti GitHub OAuth:
+- `ENABLE_GITHUB_AUTH=true`
+- `VITE_ENABLE_GITHUB_AUTH=true`
 - `SESSION_SECRET`
 - `GITHUB_CLIENT_ID`
 - `GITHUB_CLIENT_SECRET`
 - `GITHUB_CALLBACK_URL` (esempio: `http://localhost:5000/api/auth/github/callback`)
 
 Opzionali:
-- `OPENAI_API_KEY` (abilita le risposte AI)
+- `OPENAI_API_KEY` (abilita chat AI e quiz)
+
+## GitHub OAuth (opzionale)
+
+1) Crea una OAuth App su GitHub
+2) Imposta la callback su `http://localhost:5000/api/auth/github/callback`
+3) Compila le variabili nel `.env` e imposta `ENABLE_GITHUB_AUTH=true`
 
 ## Script utili
 
-- `npm run dev` Avvia backend + frontend in dev
+- `npm run dev` Avvia server in sviluppo
 - `npm run build` Build client e server
 - `npm run start` Avvio produzione
 - `npm run check` Type-check
@@ -62,13 +97,12 @@ Opzionali:
 - `npm run db:migrate` Applica le migrazioni
 - `npm run db:push` Allinea DB allo schema (senza migrazioni)
 
-## Autenticazione (GitHub OAuth)
+## Struttura progetto
 
-1) Crea un OAuth App su GitHub
-2) Imposta la callback su `http://localhost:5000/api/auth/github/callback`
-3) Copia `Client ID` e `Client Secret` nel `.env`
-
-Il seed crea un utente admin con `id = github:86933673`. Dopo il login con quell'account, l'utente ha ruolo `admin`.
+- `client/` UI React
+- `server/` API, auth, sync dati, websocket
+- `shared/` schema e tipi condivisi
+- `migrations/` migrazioni Drizzle
 
 ## Note DB
 
@@ -76,4 +110,4 @@ Lo schema e' definito in `shared/schema.ts`. Le migrazioni sono in `migrations/`
 
 ## Licenza
 
-MIT. Vedi `LICENSE`.
+AGPLv3. Vedi `LICENSE` e `COPYING`.
