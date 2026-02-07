@@ -1,6 +1,8 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, User, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft, Calendar, User, Clock } from "lucide-react";
+import { Link } from "wouter";
 import EducationalProgress from "./educational-progress";
 import AIChatInterface from "./ai-chat-interface";
 import VotingSection from "./voting-section";
@@ -43,6 +45,12 @@ export default function CurrentProposal({
       <div className="lg:col-span-2">
         <Card className="overflow-hidden">
           <div className="p-6 border-b border-slate-200 bg-gradient-to-r from-institutional-50 to-blue-50">
+            <Link href="/" className="inline-flex">
+              <Button variant="ghost" size="sm" className="mb-4">
+                <ArrowLeft className="h-4 w-4 mr-2" />
+                Torna alla Home
+              </Button>
+            </Link>
             <div className="flex items-start justify-between">
               <div>
                 <Badge variant="secondary" className="bg-institutional-100 text-institutional-700 mb-3">

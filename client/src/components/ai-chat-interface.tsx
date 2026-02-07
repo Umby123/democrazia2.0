@@ -1,13 +1,13 @@
-import { useState, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Bot, User, Send, CheckCircle } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ChatMessage } from "@shared/schema";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import ReactMarkdown from "react-markdown";
 
 interface AIChatInterfaceProps {
   proposalId: number;
@@ -18,6 +18,7 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
   const [messageCount, setMessageCount] = useState(0);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const { data: messages = [], isLoading } = useQuery<ChatMessage[]>({
     queryKey: ["/api/chat", proposalId],
@@ -66,9 +67,9 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
     }
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
+  const handleKeyPress = (event: KeyboardEvent) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
       handleSendMessage();
     }
   };
@@ -78,6 +79,12 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
     const userMessages = messages.filter(m => !m.isAiResponse);
     setMessageCount(userMessages.length);
   }, [messages]);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    container.scrollTop = container.scrollHeight;
+  }, [messages, sendMessageMutation.isPending]);
 
   // Group messages by pairs (user message + AI response)
   const messageGroups: Array<{ userMessage?: ChatMessage; aiMessage?: ChatMessage }> = [];
@@ -119,7 +126,10 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
       </div>
       
       {/* Chat Messages */}
-      <ScrollArea className="bg-slate-50 rounded-lg p-4 mb-4 h-64">
+      <div
+        ref={containerRef}
+        className="bg-slate-50 rounded-lg p-4 mb-4 h-72 overflow-y-auto overscroll-contain"
+      >
         <div className="space-y-3">
           {messageGroups.length === 0 && !isLoading && (
             <div className="flex items-start space-x-3">
@@ -155,11 +165,11 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
                   <div className="flex-shrink-0 w-8 h-8 bg-institutional-500 rounded-full flex items-center justify-center">
                     <Bot className="text-white h-4 w-4" />
                   </div>
-                  <div className="bg-white rounded-lg p-3 shadow-sm max-w-md">
-                    <p className="text-sm text-slate-700 whitespace-pre-wrap">
-                      {group.aiMessage.message}
-                    </p>
-                  </div>
+                   <div className="bg-white rounded-lg p-3 shadow-sm max-w-md">
+                     <ReactMarkdown className="prose prose-sm max-w-none text-slate-700">
+                       {group.aiMessage.message}
+                     </ReactMarkdown>
+                   </div>
                 </div>
               )}
             </div>
@@ -180,7 +190,7 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
             </div>
           )}
         </div>
-      </ScrollArea>
+      </div>
 
       {/* Chat Input */}
       <div className="flex space-x-2">
@@ -189,7 +199,7 @@ export default function AIChatInterface({ proposalId }: AIChatInterfaceProps) {
           placeholder="Fai una domanda sulla proposta di legge..."
           value={inputMessage}
           onChange={(e) => setInputMessage(e.target.value)}
-          onKeyPress={handleKeyPress}
+          onKeyDown={handleKeyPress}
           disabled={sendMessageMutation.isPending}
           className="flex-1"
         />

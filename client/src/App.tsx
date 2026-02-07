@@ -8,6 +8,9 @@ import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
 import Proposal from "@/pages/proposal";
+import BillPage from "@/pages/bill";
+import DLPage from "@/pages/dl";
+import DDLPage from "@/pages/ddl";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -19,7 +22,10 @@ function Router() {
       ) : (
         <>
           <Route path="/" component={Home} />
+          <Route path="/dl" component={DLPage} />
+          <Route path="/ddl" component={DDLPage} />
           <Route path="/proposal/:id" component={Proposal} />
+          <Route path="/bill/:id" component={BillPage} />
         </>
       )}
       <Route component={NotFound} />

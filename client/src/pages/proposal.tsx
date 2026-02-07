@@ -9,6 +9,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
 import { useAuth } from "@/hooks/useAuth";
+import type { Proposal, UserProgress } from "@shared/schema";
+
+type VoteStats = {
+  total: number;
+  approve: number;
+  reject: number;
+  abstain: number;
+  approvePercentage: number;
+  rejectPercentage: number;
+  abstainPercentage: number;
+};
+
+type RegionalStats = Array<{ region: string; approvePercentage: number }>;
+type ProposalProgress = UserProgress & { hasVoted?: boolean | null };
 
 export default function Proposal() {
   const { id } = useParams<{ id: string }>();
@@ -25,28 +39,28 @@ export default function Proposal() {
         variant: "destructive",
       });
       setTimeout(() => {
-        window.location.href = "/api/auth/github";
+        window.location.href = "/";
       }, 500);
       return;
     }
   }, [isAuthenticated, authLoading, toast]);
 
-  const { data: proposal, isLoading: proposalLoading, error } = useQuery({
+  const { data: proposal, isLoading: proposalLoading, error } = useQuery<Proposal>({
     queryKey: ["/api/proposals", proposalId],
     enabled: !!proposalId && isAuthenticated,
   });
 
-  const { data: progress, isLoading: progressLoading } = useQuery({
+  const { data: progress, isLoading: progressLoading } = useQuery<ProposalProgress>({
     queryKey: ["/api/progress", proposalId],
     enabled: !!proposalId && isAuthenticated,
   });
 
-  const { data: voteStats, isLoading: voteStatsLoading } = useQuery({
+  const { data: voteStats, isLoading: voteStatsLoading } = useQuery<VoteStats>({
     queryKey: ["/api/votes/statistics", proposalId],
     enabled: !!proposalId && isAuthenticated,
   });
 
-  const { data: regionalStats, isLoading: regionalStatsLoading } = useQuery({
+  const { data: regionalStats, isLoading: regionalStatsLoading } = useQuery<RegionalStats>({
     queryKey: ["/api/votes/regional", proposalId],
     enabled: !!proposalId && isAuthenticated,
   });
@@ -60,7 +74,7 @@ export default function Proposal() {
         variant: "destructive",
       });
       setTimeout(() => {
-        window.location.href = "/api/auth/github";
+        window.location.href = "/";
       }, 500);
       return;
     }

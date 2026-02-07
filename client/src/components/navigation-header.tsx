@@ -1,9 +1,20 @@
-import { Bell, Vote } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import logoDemocrazia from "@/assets/loghi/logo_nosfondo_democrazia.png";
 
 export default function NavigationHeader() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", "/api/auth/logout");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+    },
+  });
 
   return (
     <nav className="bg-white shadow-sm border-b border-slate-200">
@@ -11,22 +22,26 @@ export default function NavigationHeader() {
         <div className="flex justify-between items-center h-16">
           <div className="flex items-center space-x-4">
             <div className="flex-shrink-0">
-              <div className="w-10 h-10 bg-institutional-500 rounded-lg flex items-center justify-center">
-                <Vote className="text-white h-6 w-6" />
-              </div>
+              <img
+                src={logoDemocrazia}
+                alt="Democrazia 2.0"
+                className="h-14 w-auto"
+              />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">Democrazia 2.0</h1>
-              <p className="text-sm text-slate-500">Partecipazione Legislativa</p>
+              <h1 className="text-xl font-bold text-slate-500">Partecipazione Legislativa informata</h1>
+              <p className="text-sm text-slate-500"></p>
             </div>
           </div>
           
           <div className="flex items-center space-x-4">
+            {/*
             <button className="relative p-2 text-slate-500 hover:text-slate-700">
               <Bell className="h-5 w-5" />
               <span className="absolute -top-1 -right-1 w-3 h-3 bg-rejection-500 rounded-full"></span>
             </button>
-            
+            */}
+
             <div className="flex items-center space-x-3">
               {user?.profileImageUrl ? (
                 <img 
@@ -50,7 +65,8 @@ export default function NavigationHeader() {
               <Button 
                 variant="outline" 
                 size="sm"
-                onClick={() => window.location.href = '/api/logout'}
+                onClick={() => logoutMutation.mutate()}
+                disabled={logoutMutation.isPending}
               >
                 Esci
               </Button>

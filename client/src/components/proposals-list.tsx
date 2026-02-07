@@ -5,13 +5,25 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Bookmark, Calendar, User } from "lucide-react";
 import { Link } from "wouter";
 import type { Proposal } from "@shared/schema";
+import PaginationControls from "@/components/pagination-controls";
 
 interface ProposalsListProps {
   proposals?: Proposal[];
+  total?: number;
+  currentPage?: number;
+  totalPages?: number;
+  onPageChange?: (page: number) => void;
   isLoading: boolean;
 }
 
-export default function ProposalsList({ proposals, isLoading }: ProposalsListProps) {
+export default function ProposalsList({
+  proposals,
+  total = 0,
+  currentPage = 1,
+  totalPages = 1,
+  onPageChange,
+  isLoading,
+}: ProposalsListProps) {
   if (isLoading) {
     return (
       <div className="mb-8">
@@ -44,11 +56,19 @@ export default function ProposalsList({ proposals, isLoading }: ProposalsListPro
 
   return (
     <div className="mb-8">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-slate-900">Proposte Legislative Attive</h2>
-        <Button variant="link" className="text-institutional-600 hover:text-institutional-700 font-medium p-0">
-          Vedi tutte →
-        </Button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">Proposte importanti per te</h2>
+          <p className="text-sm text-slate-500">Non hai ancora espresso un voto su queste proposte.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Badge variant="secondary" className="text-xs">
+            {total} da valutare
+          </Badge>
+          <Button variant="link" className="text-institutional-600 hover:text-institutional-700 font-medium p-0">
+            Vedi tutte →
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-4">
@@ -98,11 +118,19 @@ export default function ProposalsList({ proposals, isLoading }: ProposalsListPro
         ) : (
           <Card>
             <CardContent className="p-6 text-center">
-              <p className="text-slate-600">Nessuna proposta attiva al momento</p>
+              <p className="text-slate-600">Hai gia' votato tutte le proposte attive</p>
             </CardContent>
           </Card>
         )}
       </div>
+
+      {totalPages > 1 && onPageChange ? (
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={onPageChange}
+        />
+      ) : null}
     </div>
   );
 }

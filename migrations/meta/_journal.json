@@ -8,6 +8,34 @@
       "when": 1770474423892,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1770478571661,
+      "tag": "0001_violet_jean_grey",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1770479864206,
+      "tag": "0002_unique_captain_universe",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1770481297780,
+      "tag": "0003_fair_proudstar",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1770493854597,
+      "tag": "0004_wise_dust",
+      "breakpoints": true
     }
   ]
 }

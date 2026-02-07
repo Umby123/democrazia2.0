@@ -29,7 +29,12 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
-    const res = await fetch(queryKey[0] as string, {
+    const url = Array.isArray(queryKey)
+      ? queryKey.map((part) => String(part).replace(/(^\/|\/$)/g, "")).join("/")
+      : String(queryKey);
+    const normalizedUrl = url.startsWith("http") || url.startsWith("/") ? url : `/${url}`;
+
+    const res = await fetch(normalizedUrl, {
       credentials: "include",
     });
 

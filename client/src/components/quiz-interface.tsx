@@ -25,10 +25,6 @@ export default function QuizInterface({ proposalId, onQuizCompleted }: QuizInter
     queryKey: ["/api/quiz", proposalId],
   });
 
-  const { data: attempts = [] } = useQuery({
-    queryKey: ["/api/quiz", proposalId, "attempts"],
-  });
-
   const submitQuizMutation = useMutation({
     mutationFn: async (answers: number[]) => {
       const score = answers.reduce((acc, answer, index) => {

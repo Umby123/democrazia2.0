@@ -8,13 +8,14 @@ import type { UserProgress } from "@shared/schema";
 
 interface VotingSectionProps {
   proposalId: number;
-  progress?: UserProgress | null;
+  progress?: (UserProgress & { hasVoted?: boolean | null }) | null;
 }
 
 export default function VotingSection({ proposalId, progress }: VotingSectionProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const canVote = progress?.canVote || false;
+  const hasVoted = progress?.hasVoted || false;
 
   const voteMutation = useMutation({
     mutationFn: async (voteType: 'approve' | 'reject' | 'abstain') => {
@@ -64,7 +65,7 @@ export default function VotingSection({ proposalId, progress }: VotingSectionPro
             className={`w-full p-4 h-auto text-left justify-start ${
               !canVote ? 'opacity-50 cursor-not-allowed' : 'hover:border-approval-300 hover:bg-approval-50'
             }`}
-            disabled={!canVote || voteMutation.isPending}
+            disabled={!canVote || hasVoted || voteMutation.isPending}
             onClick={() => handleVote('approve')}
           >
             <div className="flex items-center space-x-3">
@@ -83,7 +84,7 @@ export default function VotingSection({ proposalId, progress }: VotingSectionPro
             className={`w-full p-4 h-auto text-left justify-start ${
               !canVote ? 'opacity-50 cursor-not-allowed' : 'hover:border-rejection-300 hover:bg-rejection-50'
             }`}
-            disabled={!canVote || voteMutation.isPending}
+            disabled={!canVote || hasVoted || voteMutation.isPending}
             onClick={() => handleVote('reject')}
           >
             <div className="flex items-center space-x-3">
@@ -102,7 +103,7 @@ export default function VotingSection({ proposalId, progress }: VotingSectionPro
             className={`w-full p-4 h-auto text-left justify-start ${
               !canVote ? 'opacity-50 cursor-not-allowed' : 'hover:border-yellow-300 hover:bg-yellow-50'
             }`}
-            disabled={!canVote || voteMutation.isPending}
+            disabled={!canVote || hasVoted || voteMutation.isPending}
             onClick={() => handleVote('abstain')}
           >
             <div className="flex items-center space-x-3">
@@ -117,7 +118,11 @@ export default function VotingSection({ proposalId, progress }: VotingSectionPro
           </Button>
         </div>
 
-        {!canVote && (
+        {hasVoted ? (
+          <div className="bg-slate-100 border border-slate-200 rounded-lg p-3">
+            <p className="text-sm text-slate-700">Hai gia' votato per questa proposta.</p>
+          </div>
+        ) : !canVote ? (
           <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
             <div className="flex items-center space-x-2">
               <Lock className="text-yellow-600 h-4 w-4" />
@@ -126,7 +131,7 @@ export default function VotingSection({ proposalId, progress }: VotingSectionPro
               </p>
             </div>
           </div>
-        )}
+        ) : null}
       </CardContent>
     </Card>
   );
