@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupAuth, isAuthenticated } from "./auth";
 import { generateAIResponse } from "./openai";
 import { insertProposalSchema, insertVoteSchema, insertChatMessageSchema, insertQuizAttemptSchema } from "@shared/schema";
 
@@ -13,7 +13,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const user = await storage.getUser(userId);
       res.json(user);
     } catch (error) {
@@ -61,7 +61,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User progress routes
   app.get('/api/progress/:proposalId', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const proposalId = parseInt(req.params.proposalId);
       const progress = await storage.getUserProgress(userId, proposalId);
       res.json(progress || {
@@ -81,7 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch('/api/progress/:proposalId', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const proposalId = parseInt(req.params.proposalId);
       const updates = req.body;
       
@@ -103,7 +103,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Vote routes
   app.post('/api/votes', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const voteData = insertVoteSchema.parse({ ...req.body, userId });
       
       // Check if user can vote
@@ -151,7 +151,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Chat routes
   app.get('/api/chat/:proposalId', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const proposalId = parseInt(req.params.proposalId);
       const messages = await storage.getChatMessages(userId, proposalId);
       res.json(messages);
@@ -163,7 +163,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/chat/:proposalId', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const proposalId = parseInt(req.params.proposalId);
       const { message } = req.body;
       
@@ -213,7 +213,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/quiz/:proposalId/attempt', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const proposalId = parseInt(req.params.proposalId);
       const attemptData = insertQuizAttemptSchema.parse({ ...req.body, userId, proposalId });
       
@@ -244,7 +244,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/statistics/user', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = (req.user as { id: string }).id;
       const stats = await storage.getUserStatistics(userId);
       res.json(stats);
     } catch (error) {

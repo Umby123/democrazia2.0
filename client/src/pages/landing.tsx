@@ -18,8 +18,8 @@ export default function Landing() {
                 <p className="text-sm text-slate-500">Partecipazione Legislativa Digitale</p>
               </div>
             </div>
-            <Button onClick={() => window.location.href = '/api/login'} className="bg-institutional-500 hover:bg-institutional-600">
-              Accedi con SPID/CIE
+            <Button onClick={() => window.location.href = "/api/auth/github"} className="bg-institutional-500 hover:bg-institutional-600">
+              Accedi con GitHub
             </Button>
           </div>
         </div>
@@ -37,7 +37,7 @@ export default function Landing() {
             guidato e vota in modo consapevole e sicuro.
           </p>
           <Button 
-            onClick={() => window.location.href = '/api/login'} 
+            onClick={() => window.location.href = "/api/auth/github"} 
             size="lg" 
             className="bg-institutional-500 hover:bg-institutional-600 text-lg px-8 py-4"
           >
@@ -62,7 +62,7 @@ export default function Landing() {
               </CardHeader>
               <CardContent>
                 <CardDescription>
-                  Accedi con SPID o CIE per garantire identità verificata e voto unico
+                  Accedi con OAuth GitHub per garantire identità verificata e voto unico
                 </CardDescription>
               </CardContent>
             </Card>

@@ -25,7 +25,7 @@ export default function Proposal() {
         variant: "destructive",
       });
       setTimeout(() => {
-        window.location.href = "/api/login";
+        window.location.href = "/api/auth/github";
       }, 500);
       return;
     }
@@ -60,7 +60,7 @@ export default function Proposal() {
         variant: "destructive",
       });
       setTimeout(() => {
-        window.location.href = "/api/login";
+        window.location.href = "/api/auth/github";
       }, 500);
       return;
     }
