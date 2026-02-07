@@ -1,6 +1,11 @@
 # Democrazia 2.0
 
-Piattaforma di partecipazione legislativa digitale con percorso informativo, chat AI, quiz e voto anonimo con ricevuta.
+Piattaforma di partecipazione legislativa digitale con percorso informativo, chat AI, quiz e voto anonimo.
+
+## Disclaimer
+
+Questo progetto e' una bozza/prototipo nato da un uso massivo di vibe coding. Non e' ancora production-ready.
+Siamo alla ricerca di partner per sviluppare una versione affidabile e scalabile per l'uso pubblico.
 
 ## Perche esiste
 
