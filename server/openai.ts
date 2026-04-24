@@ -2,9 +2,13 @@ import OpenAI from "openai";
 import type { Proposal, Bill } from "@shared/schema";
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "default_key",
-});
+function getOpenAIClient() {
+  const apiKey = process.env.OPENAI_API_KEY || process.env.OPENAI_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY (or OPENAI_KEY) must be set");
+  }
+  return new OpenAI({ apiKey });
+}
 
 const MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 
@@ -43,7 +47,7 @@ ${proposal.fullText}
 
 Rispondi alle domande dei cittadini in modo chiaro, imparziale e comprensibile. Usa un linguaggio semplice ma preciso. Se la domanda non riguarda direttamente questa proposta di legge, reindirizza gentilmente l'utente al contenuto specifico della proposta.`;
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: MODEL,
       messages: [
         { role: "system", content: systemPrompt },
@@ -99,7 +103,7 @@ Rispondi in formato JSON con questa struttura:
   ]
 }`;
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: MODEL,
       messages: [
         { role: "system", content: BASE_BEHAVIOR_RULES },
@@ -131,7 +135,7 @@ Il riassunto deve:
 - Descrivere le principali modifiche proposte
 - Usare un linguaggio semplice ma preciso`;
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: MODEL,
       messages: [
         { role: "system", content: `${BASE_BEHAVIOR_RULES}\n${ANSWER_FORMAT_RULES}` },
@@ -165,7 +169,7 @@ Testo:
 ${bill.fullText}
 `;
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: MODEL,
       messages: [
         { role: "system", content: systemPrompt },
@@ -217,7 +221,7 @@ Rispondi in formato JSON con questa struttura:
   ]
 }`;
 
-    const response = await openai.chat.completions.create({
+    const response = await getOpenAIClient().chat.completions.create({
       model: MODEL,
       messages: [
         { role: "system", content: BASE_BEHAVIOR_RULES },
