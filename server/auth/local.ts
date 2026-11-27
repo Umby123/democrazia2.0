@@ -114,7 +114,12 @@ export async function ensureDefaultAdmin() {
 
   const existingCredential = await storage.getLocalCredential(userId);
   if (!existingCredential) {
-    const passwordHash = await bcrypt.hash("Democrazia2.0", 12);
+    const adminPassword = process.env.DEFAULT_ADMIN_PASSWORD
+      ?? (process.env.NODE_ENV === "production" ? undefined : "Democrazia2.0");
+    if (!adminPassword) {
+      throw new Error("DEFAULT_ADMIN_PASSWORD must be set in production");
+    }
+    const passwordHash = await bcrypt.hash(adminPassword, 12);
     await storage.upsertLocalCredential({
       userId,
       passwordHash,
