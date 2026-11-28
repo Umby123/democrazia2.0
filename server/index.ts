@@ -7,6 +7,7 @@ import rateLimit from "express-rate-limit";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { startBillsSync } from "./bills/sync";
+import { startParliamentariansSync } from "./parliamentarians/sync";
 
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
@@ -80,6 +81,7 @@ app.use((req, res, next) => {
 (async () => {
   const server = await registerRoutes(app);
   startBillsSync();
+  startParliamentariansSync();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

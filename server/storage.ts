@@ -1,6 +1,12 @@
 import {
   users,
   localCredentials,
+  parliamentarians,
+  parliamentarianActs,
+  parliamentarianComments,
+  parliamentarianCommentVotes,
+  citizenProposals,
+  citizenProposalVotes,
   bills,
   billStatusHistory,
   billProgress,
@@ -21,6 +27,12 @@ import {
   type InsertLocalCredential,
   type Bill,
   type InsertBill,
+  type Parliamentarian,
+  type InsertParliamentarian,
+  type ParliamentarianAct,
+  type InsertParliamentarianAct,
+  type ParliamentarianComment,
+  type CitizenProposal,
   type BillStatusHistory,
   type BillProgress,
   type BillChatMessage,
@@ -49,6 +61,27 @@ import {
   type BillSortOption,
   type BillDateRange,
 } from "@shared/bill-filters";
+import { buildCitizenWantItems, type CitizenWantItem } from "@shared/citizen-want";
+import {
+  buildCitizenProposalItems,
+  resolvePopularThreshold,
+  type CitizenProposalWithCounts,
+} from "@shared/citizen-proposals";
+import { publicDisplayName } from "@shared/display-name";
+import { runParliamentarianCommentDeletion } from "@shared/comment-moderation";
+import { buildParliamentarianUpsertSet } from "@shared/parliamentarian-upsert";
+
+export type ParliamentarianCommentView = ParliamentarianComment & {
+  authorDisplayName: string;
+  approveVotes: number;
+  disapproveVotes: number;
+  myVote: "approve" | "disapprove" | null;
+};
+
+export type CitizenProposalView = CitizenProposalWithCounts<CitizenProposal> & {
+  authorDisplayName: string;
+  myVote: string | null;
+};
 
 export interface IStorage {
   // User operations (mandatory for Replit Auth)
@@ -86,11 +119,79 @@ export interface IStorage {
     search?: string;
   }): Promise<{ items: Bill[]; total: number }>;
   archiveBillsNotSeenSince(since: Date): Promise<number>;
+  archiveParliamentariansNotSeenSince(source: string, since: Date): Promise<number>;
   recordBillStatusChange(
     billId: number,
     status: string | null | undefined,
     statusDate?: Date | null,
   ): Promise<void>;
+
+  // Parliamentarian operations
+  upsertParliamentarian(input: InsertParliamentarian): Promise<Parliamentarian>;
+  getParliamentarian(id: number): Promise<Parliamentarian | undefined>;
+  getParliamentarians(filters: {
+    chamber?: string;
+    search?: string;
+    activeOnly?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ items: Parliamentarian[]; total: number }>;
+
+  // Citizen want operations
+  getCitizenWantedBills(limit?: number): Promise<CitizenWantItem<Bill>[]>;
+
+  // Parliamentarian acts
+  getParliamentarianActs(parliamentarianId: number): Promise<ParliamentarianAct[]>;
+  replaceParliamentarianActs(
+    parliamentarianId: number,
+    acts: Array<Omit<InsertParliamentarianAct, "id" | "parliamentarianId" | "createdAt" | "fetchedAt">>,
+  ): Promise<void>;
+
+  // Parliamentarian comments
+  getParliamentarianComments(
+    parliamentarianId: number,
+    viewerId: string,
+  ): Promise<ParliamentarianCommentView[]>;
+  getParliamentarianComment(commentId: number): Promise<ParliamentarianComment | undefined>;
+  createParliamentarianComment(
+    parliamentarianId: number,
+    userId: string,
+    body: string,
+    parentCommentId?: number | null,
+  ): Promise<ParliamentarianCommentView>;
+  deleteParliamentarianComment(commentId: number, userId: string): Promise<boolean>;
+  upsertParliamentarianCommentVote(
+    commentId: number,
+    userId: string,
+    value: "approve" | "disapprove",
+  ): Promise<ParliamentarianCommentView>;
+  deleteParliamentarianCommentVote(
+    commentId: number,
+    userId: string,
+  ): Promise<ParliamentarianCommentView>;
+
+  // Citizen proposals
+  createCitizenProposal(input: {
+    authorId: string;
+    title: string;
+    summary: string;
+    body: string;
+    category: string;
+  }): Promise<CitizenProposal>;
+  getCitizenProposal(id: number, viewerId: string): Promise<CitizenProposalView | undefined>;
+  getCitizenProposals(filters: {
+    sort?: "recent" | "popular";
+    limit?: number;
+    offset?: number;
+    viewerId: string;
+  }): Promise<{ items: CitizenProposalView[]; total: number; threshold: number }>;
+  upsertCitizenProposalVote(
+    proposalId: number,
+    userId: string,
+    voteType: "approve" | "reject" | "abstain",
+  ): Promise<void>;
+  deleteCitizenProposalVote(proposalId: number, userId: string): Promise<void>;
+  getCitizenProposalVote(proposalId: number, userId: string): Promise<string | undefined>;
 
   // Bill progress operations
   getBillProgress(userId: string, billId: number): Promise<BillProgress | undefined>;
@@ -840,6 +941,471 @@ export class DatabaseStorage implements IStorage {
       })),
     };
   }
+  async upsertParliamentarian(input: InsertParliamentarian): Promise<Parliamentarian> {
+    const [parliamentarian] = await db
+      .insert(parliamentarians)
+      .values(input)
+      .onConflictDoUpdate({
+        target: [parliamentarians.source, parliamentarians.externalId],
+        set: buildParliamentarianUpsertSet(input),
+      })
+      .returning();
+    return parliamentarian;
+  }
+
+  async getParliamentarian(id: number): Promise<Parliamentarian | undefined> {
+    const [parliamentarian] = await db
+      .select()
+      .from(parliamentarians)
+      .where(eq(parliamentarians.id, id));
+    return parliamentarian;
+  }
+
+  async archiveParliamentariansNotSeenSince(source: string, since: Date): Promise<number> {
+    const result = await db
+      .update(parliamentarians)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(
+        and(
+          eq(parliamentarians.source, source),
+          eq(parliamentarians.isActive, true),
+          or(
+            isNull(parliamentarians.lastSeenAt),
+            lt(parliamentarians.lastSeenAt, since),
+          ),
+        ),
+      )
+      .returning({ id: parliamentarians.id });
+
+    return result.length;
+  }
+
+  async getParliamentarians(filters: {
+    chamber?: string;
+    search?: string;
+    activeOnly?: boolean;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ items: Parliamentarian[]; total: number }> {
+    const { chamber, search, activeOnly = true, limit = 50, offset = 0 } = filters;
+    const conditions = [];
+
+    if (chamber) {
+      conditions.push(eq(parliamentarians.chamber, chamber));
+    }
+
+    if (activeOnly) {
+      conditions.push(eq(parliamentarians.isActive, true));
+    }
+
+    if (search && search.trim()) {
+      const searchLike = `%${search.trim().toLowerCase()}%`;
+      conditions.push(
+        or(
+          sql`lower(${parliamentarians.fullName}) like ${searchLike}`,
+          sql`lower(coalesce(${parliamentarians.politicalGroup}, '')) like ${searchLike}`,
+          sql`lower(coalesce(${parliamentarians.constituency}, '')) like ${searchLike}`,
+        ),
+      );
+    }
+
+    const where = conditions.length ? and(...conditions) : undefined;
+
+    const items = await db
+      .select()
+      .from(parliamentarians)
+      .where(where)
+      .orderBy(asc(parliamentarians.lastName), asc(parliamentarians.firstName))
+      .limit(Math.min(Math.max(limit, 1), 100))
+      .offset(Math.max(offset, 0));
+
+    const [totalRow] = await db
+      .select({ count: count() })
+      .from(parliamentarians)
+      .where(where);
+
+    return { items, total: totalRow.count };
+  }
+
+  async getCitizenWantedBills(limit = 5): Promise<CitizenWantItem<Bill>[]> {
+    const totalVotes = sql<number>`count(${billVotes.id})::int`;
+    const approveVotes = sql<number>`(count(*) filter (where ${billVotes.voteType} = 'approve'))::int`;
+    const rejectVotes = sql<number>`(count(*) filter (where ${billVotes.voteType} = 'reject'))::int`;
+    const abstainVotes = sql<number>`(count(*) filter (where ${billVotes.voteType} = 'abstain'))::int`;
+
+    const rows = await db
+      .select({
+        bill: bills,
+        totalVotes,
+        approveVotes,
+        rejectVotes,
+        abstainVotes,
+      })
+      .from(bills)
+      .innerJoin(billVotes, eq(billVotes.billId, bills.id))
+      .groupBy(bills.id)
+      .orderBy(desc(approveVotes), desc(totalVotes), desc(bills.lastActionAt))
+      .limit(Math.min(Math.max(limit, 1), 20));
+
+    return buildCitizenWantItems(rows).slice(0, limit);
+  }
+
+  async getParliamentarianActs(parliamentarianId: number): Promise<ParliamentarianAct[]> {
+    return await db
+      .select()
+      .from(parliamentarianActs)
+      .where(eq(parliamentarianActs.parliamentarianId, parliamentarianId))
+      .orderBy(desc(parliamentarianActs.presentedAt), desc(parliamentarianActs.id));
+  }
+
+  async replaceParliamentarianActs(
+    parliamentarianId: number,
+    acts: Array<Omit<InsertParliamentarianAct, "id" | "parliamentarianId" | "createdAt" | "fetchedAt">>,
+  ): Promise<void> {
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(parliamentarianActs)
+        .where(eq(parliamentarianActs.parliamentarianId, parliamentarianId));
+
+      if (acts.length > 0) {
+        await tx.insert(parliamentarianActs).values(
+          acts.map((act) => ({
+            ...act,
+            parliamentarianId,
+            fetchedAt: new Date(),
+          })),
+        );
+      }
+
+      await tx
+        .update(parliamentarians)
+        .set({ actsSyncedAt: new Date(), updatedAt: new Date() })
+        .where(eq(parliamentarians.id, parliamentarianId));
+    });
+  }
+
+  private async getParliamentarianCommentView(
+    commentId: number,
+    viewerId: string,
+  ): Promise<ParliamentarianCommentView> {
+    const [row] = await db
+      .select({
+        comment: parliamentarianComments,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        approveVotes: sql<number>`(count(*) filter (where ${parliamentarianCommentVotes.value} = 'approve'))::int`,
+        disapproveVotes: sql<number>`(count(*) filter (where ${parliamentarianCommentVotes.value} = 'disapprove'))::int`,
+        myVote: sql<string | null>`max(case when ${parliamentarianCommentVotes.userId} = ${viewerId} then ${parliamentarianCommentVotes.value} end)`,
+      })
+      .from(parliamentarianComments)
+      .innerJoin(users, eq(parliamentarianComments.userId, users.id))
+      .leftJoin(
+        parliamentarianCommentVotes,
+        eq(parliamentarianCommentVotes.commentId, parliamentarianComments.id),
+      )
+      .where(eq(parliamentarianComments.id, commentId))
+      .groupBy(parliamentarianComments.id, users.id, users.firstName, users.lastName);
+
+    if (!row) {
+      throw new Error("Comment not found");
+    }
+
+    return {
+      ...row.comment,
+      authorDisplayName: publicDisplayName(row),
+      approveVotes: row.approveVotes,
+      disapproveVotes: row.disapproveVotes,
+      myVote: row.myVote === "approve" || row.myVote === "disapprove" ? row.myVote : null,
+    };
+  }
+
+  async getParliamentarianComments(
+    parliamentarianId: number,
+    viewerId: string,
+  ): Promise<ParliamentarianCommentView[]> {
+    const rows = await db
+      .select({
+        comment: parliamentarianComments,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        approveVotes: sql<number>`(count(*) filter (where ${parliamentarianCommentVotes.value} = 'approve'))::int`,
+        disapproveVotes: sql<number>`(count(*) filter (where ${parliamentarianCommentVotes.value} = 'disapprove'))::int`,
+        myVote: sql<string | null>`max(case when ${parliamentarianCommentVotes.userId} = ${viewerId} then ${parliamentarianCommentVotes.value} end)`,
+      })
+      .from(parliamentarianComments)
+      .innerJoin(users, eq(parliamentarianComments.userId, users.id))
+      .leftJoin(
+        parliamentarianCommentVotes,
+        eq(parliamentarianCommentVotes.commentId, parliamentarianComments.id),
+      )
+      .where(eq(parliamentarianComments.parliamentarianId, parliamentarianId))
+      .groupBy(parliamentarianComments.id, users.id, users.firstName, users.lastName)
+      .orderBy(asc(parliamentarianComments.createdAt));
+
+    return rows.map((row) => ({
+      ...row.comment,
+      authorDisplayName: publicDisplayName(row),
+      approveVotes: row.approveVotes,
+      disapproveVotes: row.disapproveVotes,
+      myVote: row.myVote === "approve" || row.myVote === "disapprove" ? row.myVote : null,
+    }));
+  }
+
+  async getParliamentarianComment(commentId: number): Promise<ParliamentarianComment | undefined> {
+    const [comment] = await db
+      .select()
+      .from(parliamentarianComments)
+      .where(eq(parliamentarianComments.id, commentId));
+    return comment;
+  }
+
+  async createParliamentarianComment(
+    parliamentarianId: number,
+    userId: string,
+    body: string,
+    parentCommentId?: number | null,
+  ): Promise<ParliamentarianCommentView> {
+    const [comment] = await db
+      .insert(parliamentarianComments)
+      .values({ parliamentarianId, userId, body, parentCommentId: parentCommentId ?? null })
+      .returning();
+
+    return this.getParliamentarianCommentView(comment.id, userId);
+  }
+
+  async deleteParliamentarianComment(commentId: number, userId: string): Promise<boolean> {
+    const [existing] = await db
+      .select()
+      .from(parliamentarianComments)
+      .where(eq(parliamentarianComments.id, commentId));
+
+    return runParliamentarianCommentDeletion({
+      existing: existing ? { userId: existing.userId } : undefined,
+      requesterId: userId,
+      deleteVotes: async () => {
+        await db
+          .delete(parliamentarianCommentVotes)
+          .where(eq(parliamentarianCommentVotes.commentId, commentId));
+      },
+      countChildren: async () => {
+        const children = await db
+          .select({ id: parliamentarianComments.id })
+          .from(parliamentarianComments)
+          .where(eq(parliamentarianComments.parentCommentId, commentId))
+          .limit(1);
+        return children.length;
+      },
+      tombstone: async () => {
+        await db
+          .update(parliamentarianComments)
+          .set({
+            body: "[commento rimosso dall'autore]",
+            deletedAt: new Date(),
+            updatedAt: new Date(),
+          })
+          .where(eq(parliamentarianComments.id, commentId));
+      },
+      hardDelete: async () => {
+        const deleted = await db
+          .delete(parliamentarianComments)
+          .where(eq(parliamentarianComments.id, commentId))
+          .returning({ id: parliamentarianComments.id });
+        return deleted.length > 0;
+      },
+    });
+  }
+
+  async upsertParliamentarianCommentVote(
+    commentId: number,
+    userId: string,
+    value: "approve" | "disapprove",
+  ): Promise<ParliamentarianCommentView> {
+    await db
+      .insert(parliamentarianCommentVotes)
+      .values({ commentId, userId, value })
+      .onConflictDoUpdate({
+        target: [parliamentarianCommentVotes.commentId, parliamentarianCommentVotes.userId],
+        set: { value, updatedAt: new Date() },
+      });
+
+    return this.getParliamentarianCommentView(commentId, userId);
+  }
+
+  async deleteParliamentarianCommentVote(
+    commentId: number,
+    userId: string,
+  ): Promise<ParliamentarianCommentView> {
+    await db
+      .delete(parliamentarianCommentVotes)
+      .where(
+        and(
+          eq(parliamentarianCommentVotes.commentId, commentId),
+          eq(parliamentarianCommentVotes.userId, userId),
+        ),
+      );
+
+    return this.getParliamentarianCommentView(commentId, userId);
+  }
+
+  private mapCitizenProposalRows(
+    rows: Array<{
+      proposal: CitizenProposal;
+      firstName: string | null;
+      lastName: string | null;
+      totalVotes: number;
+      approveVotes: number;
+      rejectVotes: number;
+      abstainVotes: number;
+      myVote: string | null;
+    }>,
+    threshold: number,
+  ): CitizenProposalView[] {
+    return buildCitizenProposalItems(rows, threshold).map((item, index) => ({
+      ...item,
+      authorDisplayName: publicDisplayName(rows[index]),
+      myVote: rows[index].myVote ?? null,
+    }));
+  }
+
+  async createCitizenProposal(input: {
+    authorId: string;
+    title: string;
+    summary: string;
+    body: string;
+    category: string;
+  }): Promise<CitizenProposal> {
+    const [proposal] = await db
+      .insert(citizenProposals)
+      .values({
+        ...input,
+        status: "published",
+        publishedAt: new Date(),
+      })
+      .returning();
+    return proposal;
+  }
+
+  async getCitizenProposal(
+    id: number,
+    viewerId: string,
+  ): Promise<CitizenProposalView | undefined> {
+    const threshold = resolvePopularThreshold(process.env.CITIZEN_PROPOSAL_POPULAR_THRESHOLD);
+    const [row] = await db
+      .select({
+        proposal: citizenProposals,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        totalVotes: sql<number>`count(${citizenProposalVotes.id})::int`,
+        approveVotes: sql<number>`(count(*) filter (where ${citizenProposalVotes.voteType} = 'approve'))::int`,
+        rejectVotes: sql<number>`(count(*) filter (where ${citizenProposalVotes.voteType} = 'reject'))::int`,
+        abstainVotes: sql<number>`(count(*) filter (where ${citizenProposalVotes.voteType} = 'abstain'))::int`,
+        myVote: sql<string | null>`max(case when ${citizenProposalVotes.userId} = ${viewerId} then ${citizenProposalVotes.voteType} end)`,
+      })
+      .from(citizenProposals)
+      .innerJoin(users, eq(citizenProposals.authorId, users.id))
+      .leftJoin(citizenProposalVotes, eq(citizenProposalVotes.proposalId, citizenProposals.id))
+      .where(eq(citizenProposals.id, id))
+      .groupBy(citizenProposals.id, users.id, users.firstName, users.lastName);
+
+    if (!row) {
+      return undefined;
+    }
+
+    return this.mapCitizenProposalRows([row], threshold)[0];
+  }
+
+  async getCitizenProposals(filters: {
+    sort?: "recent" | "popular";
+    limit?: number;
+    offset?: number;
+    viewerId: string;
+  }): Promise<{ items: CitizenProposalView[]; total: number; threshold: number }> {
+    const { sort = "popular", limit = 20, offset = 0, viewerId } = filters;
+    const threshold = resolvePopularThreshold(process.env.CITIZEN_PROPOSAL_POPULAR_THRESHOLD);
+    const where = eq(citizenProposals.status, "published");
+
+    const totalVotes = sql<number>`count(${citizenProposalVotes.id})::int`;
+    const approveVotes = sql<number>`(count(*) filter (where ${citizenProposalVotes.voteType} = 'approve'))::int`;
+    const rejectVotes = sql<number>`(count(*) filter (where ${citizenProposalVotes.voteType} = 'reject'))::int`;
+    const abstainVotes = sql<number>`(count(*) filter (where ${citizenProposalVotes.voteType} = 'abstain'))::int`;
+
+    const orderBy = sort === "recent"
+      ? [desc(citizenProposals.createdAt)]
+      : [desc(approveVotes), desc(totalVotes), desc(citizenProposals.createdAt)];
+
+    const rows = await db
+      .select({
+        proposal: citizenProposals,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        totalVotes,
+        approveVotes,
+        rejectVotes,
+        abstainVotes,
+        myVote: sql<string | null>`max(case when ${citizenProposalVotes.userId} = ${viewerId} then ${citizenProposalVotes.voteType} end)`,
+      })
+      .from(citizenProposals)
+      .innerJoin(users, eq(citizenProposals.authorId, users.id))
+      .leftJoin(citizenProposalVotes, eq(citizenProposalVotes.proposalId, citizenProposals.id))
+      .where(where)
+      .groupBy(citizenProposals.id, users.id, users.firstName, users.lastName)
+      .orderBy(...orderBy)
+      .limit(Math.min(Math.max(limit, 1), 50))
+      .offset(Math.max(offset, 0));
+
+    const [totalRow] = await db
+      .select({ count: count() })
+      .from(citizenProposals)
+      .where(where);
+
+    return {
+      items: this.mapCitizenProposalRows(rows, threshold),
+      total: totalRow.count,
+      threshold,
+    };
+  }
+
+  async upsertCitizenProposalVote(
+    proposalId: number,
+    userId: string,
+    voteType: "approve" | "reject" | "abstain",
+  ): Promise<void> {
+    await db
+      .insert(citizenProposalVotes)
+      .values({ proposalId, userId, voteType })
+      .onConflictDoUpdate({
+        target: [citizenProposalVotes.proposalId, citizenProposalVotes.userId],
+        set: { voteType, updatedAt: new Date() },
+      });
+  }
+
+  async deleteCitizenProposalVote(proposalId: number, userId: string): Promise<void> {
+    await db
+      .delete(citizenProposalVotes)
+      .where(
+        and(
+          eq(citizenProposalVotes.proposalId, proposalId),
+          eq(citizenProposalVotes.userId, userId),
+        ),
+      );
+  }
+
+  async getCitizenProposalVote(
+    proposalId: number,
+    userId: string,
+  ): Promise<string | undefined> {
+    const [vote] = await db
+      .select({ voteType: citizenProposalVotes.voteType })
+      .from(citizenProposalVotes)
+      .where(
+        and(
+          eq(citizenProposalVotes.proposalId, proposalId),
+          eq(citizenProposalVotes.userId, userId),
+        ),
+      );
+    return vote?.voteType;
+  }
+
 }
 
 export const storage = new DatabaseStorage();

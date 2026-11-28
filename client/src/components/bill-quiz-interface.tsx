@@ -12,8 +12,6 @@ type BillQuizQuestion = {
   billId: number;
   question: string;
   options: string[];
-  correctAnswer: number;
-  explanation?: string | null;
 };
 
 interface BillQuizInterfaceProps {
@@ -35,16 +33,9 @@ export default function BillQuizInterface({ billId, onQuizCompleted }: BillQuizI
 
   const submitQuizMutation = useMutation({
     mutationFn: async (answers: number[]) => {
-      const score = answers.reduce((acc, answer, index) => {
-        return acc + (answer === questions[index]?.correctAnswer ? 1 : 0);
-      }, 0);
-
-      const passed = score === questions.length;
-
+      // The server computes score and passed from stored questions.
       const response = await apiRequest("POST", `/api/bills/${billId}/quiz/attempt`, {
         answers,
-        score,
-        passed,
       });
       return response.json();
     },

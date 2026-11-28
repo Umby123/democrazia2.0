@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import logoDemocrazia from "@/assets/loghi/logo_nosfondo_democrazia.png";
+import { Link } from "wouter";
+import { Megaphone, Users } from "lucide-react";
 
 export default function NavigationHeader() {
   const { user } = useAuth();
@@ -35,6 +37,21 @@ export default function NavigationHeader() {
           </div>
           
           <div className="flex items-center space-x-4">
+            <Link
+              href="/parlamentari"
+              className="hidden sm:inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-institutional-600"
+            >
+              <Users className="h-4 w-4" />
+              Parlamentari
+            </Link>
+            <Link
+              href="/proposte-cittadine"
+              className="hidden sm:inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-institutional-600"
+            >
+              <Megaphone className="h-4 w-4" />
+              Proposte cittadine
+            </Link>
+
             {/*
             <button className="relative p-2 text-slate-500 hover:text-slate-700">
               <Bell className="h-5 w-5" />

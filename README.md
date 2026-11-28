@@ -109,6 +109,35 @@ Opzionali:
 - `shared/` schema e tipi condivisi
 - `migrations/` migrazioni Drizzle
 
+## Proposte cittadine ("I cittadini vogliono")
+
+- Le proposte in `/proposte-cittadine` sono contributi dei cittadini, non leggi
+  approvate ne' iniziative parlamentari ufficiali e non producono effetti
+  normativi (disclaimer mostrato anche dalle API).
+- La scheda mostra sintesi e testo integrale (`body`) su cui si vota, con link
+  diretto alla proposta (`#proposta-<id>`); il voto richiede autenticazione e
+  l'autore non puo' votare la propria proposta.
+- Soglia "popolare" configurabile: variabile
+  `CITIZEN_PROPOSAL_POPULAR_THRESHOLD` (default `100`, come in
+  `shared/citizen-proposals.ts` → `DEFAULT_CITIZEN_PROPOSAL_POPULAR_THRESHOLD`).
+- Cache client: `staleTime: Infinity`; dopo creazione/voto tutte le varianti di
+  lista (`/api/citizen-proposals?...`) sono invalidate via predicato prefisso.
+
+## Fonti parlamentari, licenze e aggiornamento
+
+- Camera dei deputati — anagrafica deputati e atti (primo firmatario / altri
+  firmatari), endpoint `https://dati.camera.it/sparql`, XIX legislatura:
+  licenza **CC BY-SA 4.0** (attribuzione + condividi allo stesso modo).
+- Senato della Repubblica — anagrafica senatori e DDL/iniziative, endpoint
+  `https://dati.senato.it/sparql`, legislatura 19: licenza **CC BY 3.0**.
+- Fonte, licenza e data di aggiornamento sono mostrate nella scheda del
+  parlamentare (biografia) e negli atti; record privi di biografia ufficiale
+  restano senza contenuti inventati.
+- Limiti di aggiornamento: anagrafiche sincronizzate al massimo una volta ogni
+  24 ore; nessun archivio (parlamentari/bills) in caso di risposta vuota o
+  malformata; dettaglio atti in cache 24 ore (`ACTS_CACHE_MS`) mai sostituita
+  da risultati parziali/malformati (resta l'ultima cache valida + avviso).
+
 ## Note DB
 
 Lo schema e' definito in `shared/schema.ts`. Le migrazioni sono in `migrations/`. Per aggiungere nuove migrazioni usa `npm run db:generate` e applicale con `npm run db:migrate`.

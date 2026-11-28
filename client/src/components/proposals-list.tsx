@@ -73,7 +73,7 @@ export default function ProposalsList({
 
       <div className="space-y-4">
         {proposals && proposals.length > 0 ? (
-          proposals.slice(0, 3).map((proposal) => (
+          (onPageChange ? proposals : proposals.slice(0, 3)).map((proposal) => (
             <Card key={proposal.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-6">
                 <Badge variant="secondary" className="bg-institutional-100 text-institutional-700 mb-3">

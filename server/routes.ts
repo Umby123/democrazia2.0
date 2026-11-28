@@ -6,8 +6,23 @@ import { storage } from "./storage";
 import { setupAuth, requireAuth } from "./auth";
 import { generateAIResponse, generateBillAIResponse, generateBillQuizQuestions } from "./openai";
 import { ensureBillText } from "./bills/text";
+import { ensureParliamentarianActs } from "./parliamentarians/acts";
+import { CAMERA_LICENSE, SENATO_LICENSE } from "./parliamentarians/parse";
 import { insertProposalSchema, insertVoteSchema, insertChatMessageSchema, insertQuizAttemptSchema, insertBillQuizAttemptSchema } from "@shared/schema";
 import { BILL_STATUS_CATEGORIES, BILL_DATE_RANGES, BILL_SORT_OPTIONS } from "@shared/bill-filters";
+import { computeQuizResult } from "@shared/quiz";
+import { publicDisplayName } from "@shared/display-name";
+import {
+  CITIZEN_PROPOSAL_DISCLAIMER,
+  canVoteOnCitizenProposal,
+  validateCitizenProposalInput,
+} from "@shared/citizen-proposals";
+import {
+  authorizeParliamentarianCommentDeletion,
+  resolveBillVoteGate,
+  billVoteGateStatus,
+  BILL_VOTE_GATE_MESSAGES,
+} from "@shared/comment-moderation";
 
 function getVoteHashSecret() {
   const secret = process.env.VOTE_HASH_SECRET || process.env.JWT_SECRET;
@@ -157,7 +172,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = (req.user as { id: string }).id;
       const billId = parseInt(req.params.id);
-      const updates = req.body;
+
+      // Only the chat milestone can be raised by the client. Quiz completion and
+      // voting rights are derived on the server from stored attempts.
+      const updates: { hasCompletedChat?: boolean } = {};
+      if (typeof req.body?.hasCompletedChat === "boolean") {
+        updates.hasCompletedChat = req.body.hasCompletedChat;
+      }
 
       let progress = await storage.updateBillProgress(userId, billId, updates);
 
@@ -257,7 +278,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           );
         }
       }
-      res.json(questions);
+      res.json(questions.map(({ correctAnswer: _correctAnswer, explanation: _explanation, ...question }) => question));
     } catch (error) {
       console.error("Error fetching bill quiz questions:", error);
       res.status(500).json({ message: "Failed to fetch bill quiz questions" });
@@ -267,8 +288,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/bills/:id/quiz/attempt', requireAuth, async (req: any, res) => {
     try {
       const userId = (req.user as { id: string }).id;
-      const billId = parseInt(req.params.id);
-      const attemptData = insertBillQuizAttemptSchema.parse({ ...req.body, userId, billId });
+      const billId = parseInt(req.params.id, 10);
+      if (!Number.isFinite(billId)) {
+        return res.status(400).json({ message: "Invalid bill id" });
+      }
+
+      const questions = await storage.getBillQuizQuestions(billId);
+      if (!questions.length) {
+        return res.status(409).json({ message: "Quiz non disponibile: genera prima le domande." });
+      }
+
+      // score and passed are always derived from stored questions; client values
+      // are ignored so the educational gate cannot be forged.
+      const result = computeQuizResult(questions, req.body?.answers);
+      const attemptData = insertBillQuizAttemptSchema.parse({
+        userId,
+        billId,
+        answers: req.body?.answers,
+        score: result.score,
+        passed: result.passed,
+      });
 
       const attempt = await storage.createBillQuizAttempt(attemptData);
 
@@ -276,7 +315,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.updateBillProgress(userId, billId, { hasPassedQuiz: true, canVote: true });
       }
 
-      res.json(attempt);
+      res.json({ ...attempt, total: result.total });
     } catch (error) {
       console.error("Error creating bill quiz attempt:", error);
       res.status(500).json({ message: "Failed to create bill quiz attempt" });
@@ -290,19 +329,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const voteType = typeof req.body?.voteType === "string" ? req.body.voteType : "";
       const region = typeof req.body?.region === "string" ? req.body.region : undefined;
 
-      if (!['approve', 'reject', 'abstain'].includes(voteType)) {
-        return res.status(400).json({ message: "Invalid vote type" });
-      }
-
       const progress = await storage.getBillProgress(userId, billId);
-      if (!progress?.canVote) {
-        return res.status(403).json({ message: "Complete educational pathway first" });
-      }
-
       const voterHash = createVoterHash(userId);
       const existingVote = await storage.getBillVoteByHash(billId, voterHash);
-      if (existingVote) {
-        return res.status(409).json({ message: "Already voted on this bill" });
+
+      const gate = resolveBillVoteGate({
+        voteType,
+        canVote: progress?.canVote,
+        alreadyVoted: Boolean(existingVote),
+      });
+      if (gate !== "ok") {
+        return res.status(billVoteGateStatus(gate)).json({ message: BILL_VOTE_GATE_MESSAGES[gate] });
       }
 
       const vote = await storage.createBillVote({
@@ -336,6 +373,367 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Parliamentarian routes
+  app.get('/api/parliamentarians', requireAuth, async (req, res) => {
+    try {
+      const chamberParam = typeof req.query.chamber === "string" ? req.query.chamber.toLowerCase() : undefined;
+      const chamber = chamberParam === "camera" || chamberParam === "senato" ? chamberParam : undefined;
+      const search = typeof req.query.search === "string" ? req.query.search : undefined;
+      const limit = typeof req.query.limit === "string" ? parseInt(req.query.limit, 10) : undefined;
+      const offset = typeof req.query.offset === "string" ? parseInt(req.query.offset, 10) : undefined;
+
+      const result = await storage.getParliamentarians({
+        chamber,
+        search,
+        limit: Number.isFinite(limit) ? limit : undefined,
+        offset: Number.isFinite(offset) ? offset : undefined,
+      });
+
+      res.json({
+        items: result.items,
+        total: result.total,
+        limit: Number.isFinite(limit) ? limit : undefined,
+        offset: Number.isFinite(offset) ? offset : undefined,
+      });
+    } catch (error) {
+      console.error("Error fetching parliamentarians:", error);
+      res.status(500).json({ message: "Failed to fetch parliamentarians" });
+    }
+  });
+
+  app.get('/api/parliamentarians/:id', requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (!Number.isFinite(id)) {
+        return res.status(400).json({ message: "Invalid parliamentarian id" });
+      }
+
+      const parliamentarian = await storage.getParliamentarian(id);
+      if (!parliamentarian) {
+        return res.status(404).json({ message: "Parliamentarian not found" });
+      }
+
+      res.json(parliamentarian);
+    } catch (error) {
+      console.error("Error fetching parliamentarian:", error);
+      res.status(500).json({ message: "Failed to fetch parliamentarian" });
+    }
+  });
+
+  app.get('/api/parliamentarians/:id/acts', requireAuth, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (!Number.isFinite(id)) {
+        return res.status(400).json({ message: "Invalid parliamentarian id" });
+      }
+
+      const member = await storage.getParliamentarian(id);
+      if (!member) {
+        return res.status(404).json({ message: "Parliamentarian not found" });
+      }
+
+      const result = await ensureParliamentarianActs(member);
+      res.json({
+        items: result.items,
+        unavailable: result.unavailable,
+        reason: result.reason ?? null,
+        source: member.source,
+        license: member.source === "CAMERA" ? CAMERA_LICENSE : SENATO_LICENSE,
+        updatedAt: member.actsSyncedAt,
+      });
+    } catch (error) {
+      console.error("Error fetching parliamentarian acts:", error);
+      res.status(500).json({ message: "Failed to fetch parliamentarian acts" });
+    }
+  });
+
+  // Public comments on a parliamentarian (no replies)
+  app.get('/api/parliamentarians/:id/comments', requireAuth, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+      if (!Number.isFinite(id)) {
+        return res.status(400).json({ message: "Invalid parliamentarian id" });
+      }
+
+      const member = await storage.getParliamentarian(id);
+      if (!member) {
+        return res.status(404).json({ message: "Parliamentarian not found" });
+      }
+
+      const comments = await storage.getParliamentarianComments(id, userId);
+      res.json({ items: comments });
+    } catch (error) {
+      console.error("Error fetching parliamentarian comments:", error);
+      res.status(500).json({ message: "Failed to fetch comments" });
+    }
+  });
+
+  app.post('/api/parliamentarians/:id/comments', requireAuth, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+      const body = typeof req.body?.body === "string" ? req.body.body.trim() : "";
+
+      if (!Number.isFinite(id)) {
+        return res.status(400).json({ message: "Invalid parliamentarian id" });
+      }
+      if (body.length < 2 || body.length > 2000) {
+        return res.status(400).json({ message: "Il commento deve avere tra 2 e 2000 caratteri." });
+      }
+
+      let parentCommentId: number | null = null;
+      const rawParent = req.body?.parentCommentId;
+      if (rawParent !== undefined && rawParent !== null && rawParent !== "") {
+        const parsedParent = typeof rawParent === "number"
+          ? rawParent
+          : Number.parseInt(String(rawParent), 10);
+        if (!Number.isInteger(parsedParent) || parsedParent <= 0) {
+          return res.status(400).json({ message: "Commento padre non valido." });
+        }
+
+        const parent = await storage.getParliamentarianComment(parsedParent);
+        if (!parent || parent.parliamentarianId !== id) {
+          return res.status(400).json({ message: "Il commento padre non appartiene a questo parlamentare." });
+        }
+        if (parent.parentCommentId !== null) {
+          return res.status(400).json({ message: "Le risposte annidate non sono consentite." });
+        }
+        parentCommentId = parsedParent;
+      }
+
+      const member = await storage.getParliamentarian(id);
+      if (!member) {
+        return res.status(404).json({ message: "Parliamentarian not found" });
+      }
+
+      // userId always comes from the authenticated session, never from the body.
+      const comment = await storage.createParliamentarianComment(
+        id,
+        userId,
+        body,
+        parentCommentId,
+      );
+      res.status(201).json(comment);
+    } catch (error) {
+      console.error("Error creating parliamentarian comment:", error);
+      res.status(500).json({ message: "Failed to create comment" });
+    }
+  });
+
+  app.post('/api/parliamentarian-comments/:id/vote', requireAuth, async (req: any, res) => {
+    try {
+      const commentId = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+      const value = typeof req.body?.value === "string" ? req.body.value : "";
+
+      if (!Number.isFinite(commentId)) {
+        return res.status(400).json({ message: "Invalid comment id" });
+      }
+      if (value !== "approve" && value !== "disapprove") {
+        return res.status(400).json({ message: "Reazione non valida." });
+      }
+
+      const comment = await storage.getParliamentarianComment(commentId);
+      if (!comment) {
+        return res.status(404).json({ message: "Comment not found" });
+      }
+
+      const updated = await storage.upsertParliamentarianCommentVote(commentId, userId, value);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error voting on parliamentarian comment:", error);
+      res.status(500).json({ message: "Failed to save reaction" });
+    }
+  });
+
+  app.delete('/api/parliamentarian-comments/:id/vote', requireAuth, async (req: any, res) => {
+    try {
+      const commentId = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+
+      if (!Number.isFinite(commentId)) {
+        return res.status(400).json({ message: "Invalid comment id" });
+      }
+
+      const comment = await storage.getParliamentarianComment(commentId);
+      if (!comment) {
+        return res.status(404).json({ message: "Comment not found" });
+      }
+
+      const updated = await storage.deleteParliamentarianCommentVote(commentId, userId);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error removing parliamentarian comment reaction:", error);
+      res.status(500).json({ message: "Failed to remove reaction" });
+    }
+  });
+
+  app.delete('/api/parliamentarian-comments/:id', requireAuth, async (req: any, res) => {
+    try {
+      const commentId = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+
+      if (!Number.isFinite(commentId)) {
+        return res.status(400).json({ message: "Invalid comment id" });
+      }
+
+      const comment = await storage.getParliamentarianComment(commentId);
+      const auth = authorizeParliamentarianCommentDeletion(
+        comment ? { userId: comment.userId } : undefined,
+        userId,
+      );
+      if (auth === "not-found") {
+        return res.status(404).json({ message: "Comment not found" });
+      }
+      if (auth === "forbidden") {
+        return res.status(403).json({ message: "Puoi eliminare solo i tuoi commenti." });
+      }
+
+      await storage.deleteParliamentarianComment(commentId, userId);
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting parliamentarian comment:", error);
+      res.status(500).json({ message: "Failed to delete comment" });
+    }
+  });
+
+  // Citizen proposals routes
+  app.get('/api/citizen-proposals', requireAuth, async (req: any, res) => {
+    try {
+      const userId = (req.user as { id: string }).id;
+      const sortParam = typeof req.query.sort === "string" ? req.query.sort : undefined;
+      const sort = sortParam === "recent" ? "recent" : "popular";
+      const limit = typeof req.query.limit === "string" ? parseInt(req.query.limit, 10) : undefined;
+      const offset = typeof req.query.offset === "string" ? parseInt(req.query.offset, 10) : undefined;
+
+      const result = await storage.getCitizenProposals({
+        sort,
+        limit: Number.isFinite(limit) ? limit : undefined,
+        offset: Number.isFinite(offset) ? offset : undefined,
+        viewerId: userId,
+      });
+
+      res.json({
+        items: result.items,
+        total: result.total,
+        threshold: result.threshold,
+        disclaimer: CITIZEN_PROPOSAL_DISCLAIMER,
+        limit: Number.isFinite(limit) ? limit : undefined,
+        offset: Number.isFinite(offset) ? offset : undefined,
+      });
+    } catch (error) {
+      console.error("Error fetching citizen proposals:", error);
+      res.status(500).json({ message: "Failed to fetch citizen proposals" });
+    }
+  });
+
+  app.post('/api/citizen-proposals', requireAuth, async (req: any, res) => {
+    try {
+      const userId = (req.user as { id: string }).id;
+      const validation = validateCitizenProposalInput(req.body);
+      if (!validation.ok) {
+        return res.status(400).json({ message: "Dati proposta non validi.", errors: validation.errors });
+      }
+
+      // authorId always comes from the session, never from the request body.
+      const proposal = await storage.createCitizenProposal({
+        authorId: userId,
+        ...validation.value,
+      });
+      res.status(201).json({ proposal, disclaimer: CITIZEN_PROPOSAL_DISCLAIMER });
+    } catch (error) {
+      console.error("Error creating citizen proposal:", error);
+      res.status(500).json({ message: "Failed to create citizen proposal" });
+    }
+  });
+
+  app.get('/api/citizen-proposals/:id', requireAuth, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+      if (!Number.isFinite(id)) {
+        return res.status(400).json({ message: "Invalid citizen proposal id" });
+      }
+
+      const proposal = await storage.getCitizenProposal(id, userId);
+      if (!proposal) {
+        return res.status(404).json({ message: "Citizen proposal not found" });
+      }
+
+      res.json({ ...proposal, disclaimer: CITIZEN_PROPOSAL_DISCLAIMER });
+    } catch (error) {
+      console.error("Error fetching citizen proposal:", error);
+      res.status(500).json({ message: "Failed to fetch citizen proposal" });
+    }
+  });
+
+  app.post('/api/citizen-proposals/:id/votes', requireAuth, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+      const voteType = typeof req.body?.voteType === "string" ? req.body.voteType : "";
+
+      if (!Number.isFinite(id)) {
+        return res.status(400).json({ message: "Invalid citizen proposal id" });
+      }
+      if (!["approve", "reject", "abstain"].includes(voteType)) {
+        return res.status(400).json({ message: "Voto non valido." });
+      }
+
+      const existing = await storage.getCitizenProposal(id, userId);
+      if (!existing || existing.proposal.status !== "published") {
+        return res.status(404).json({ message: "Citizen proposal not found" });
+      }
+      if (!canVoteOnCitizenProposal(existing.proposal.authorId, userId)) {
+        return res.status(403).json({ message: "Non puoi votare una tua proposta." });
+      }
+
+      await storage.upsertCitizenProposalVote(id, userId, voteType as "approve" | "reject" | "abstain");
+      const updated = await storage.getCitizenProposal(id, userId);
+      res.json({ ...updated, disclaimer: CITIZEN_PROPOSAL_DISCLAIMER });
+    } catch (error) {
+      console.error("Error voting on citizen proposal:", error);
+      res.status(500).json({ message: "Failed to save citizen proposal vote" });
+    }
+  });
+
+  app.delete('/api/citizen-proposals/:id/votes', requireAuth, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      const userId = (req.user as { id: string }).id;
+
+      if (!Number.isFinite(id)) {
+        return res.status(400).json({ message: "Invalid citizen proposal id" });
+      }
+
+      const existing = await storage.getCitizenProposal(id, userId);
+      if (!existing) {
+        return res.status(404).json({ message: "Citizen proposal not found" });
+      }
+
+      await storage.deleteCitizenProposalVote(id, userId);
+      const updated = await storage.getCitizenProposal(id, userId);
+      res.json({ ...updated, disclaimer: CITIZEN_PROPOSAL_DISCLAIMER });
+    } catch (error) {
+      console.error("Error removing citizen proposal vote:", error);
+      res.status(500).json({ message: "Failed to remove citizen proposal vote" });
+    }
+  });
+
+  // Citizen want routes
+  app.get('/api/citizens/want', requireAuth, async (req, res) => {
+    try {
+      const limit = typeof req.query.limit === "string" ? parseInt(req.query.limit, 10) : undefined;
+      const items = await storage.getCitizenWantedBills(Number.isFinite(limit) ? limit : 5);
+
+      res.json({ items, generatedAt: new Date().toISOString() });
+    } catch (error) {
+      console.error("Error fetching citizen want ranking:", error);
+      res.status(500).json({ message: "Failed to fetch citizen want ranking" });
+    }
+  });
+
   app.get('/api/proposals/:id', requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -350,11 +748,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/proposals', requireAuth, async (req, res) => {
+  app.post('/api/proposals', requireAuth, async (req: any, res) => {
     try {
-      const proposalData = insertProposalSchema.parse(req.body);
+      // Author and status are derived server-side: a client cannot impersonate
+      // another author or publish itself as an already approved proposal.
+      const proposalData = insertProposalSchema.parse({
+        ...req.body,
+        author: publicDisplayName(req.user),
+        status: "active",
+        submissionDate: new Date(),
+      });
       const proposal = await storage.createProposal(proposalData);
-      res.json(proposal);
+      res.status(201).json(proposal);
     } catch (error) {
       console.error("Error creating proposal:", error);
       res.status(500).json({ message: "Failed to create proposal" });
@@ -392,16 +797,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = (req.user as { id: string }).id;
       const proposalId = parseInt(req.params.proposalId);
-      const updates = req.body;
-      
-      const progress = await storage.updateUserProgress(userId, proposalId, updates);
-      
-      // Check if user can now vote
-      if (progress.hasReadFullText && progress.hasWatchedVideo && 
-          progress.hasCompletedChat && progress.hasPassedQuiz && !progress.canVote) {
-        await storage.updateUserProgress(userId, proposalId, { canVote: true });
+
+      // Milestones settable by the client. hasPassedQuiz is written only by the
+      // quiz endpoint and canVote is always recomputed here.
+      const updates: Partial<{ hasReadFullText: boolean; hasWatchedVideo: boolean; hasCompletedChat: boolean }> = {};
+      for (const key of ["hasReadFullText", "hasWatchedVideo", "hasCompletedChat"] as const) {
+        if (typeof req.body?.[key] === "boolean") {
+          updates[key] = req.body[key];
+        }
       }
-      
+
+      let progress = await storage.updateUserProgress(userId, proposalId, updates);
+
+      if (progress.hasReadFullText && progress.hasWatchedVideo &&
+          progress.hasCompletedChat && progress.hasPassedQuiz && !progress.canVote) {
+        progress = await storage.updateUserProgress(userId, proposalId, { canVote: true });
+      }
+
       res.json(progress);
     } catch (error) {
       console.error("Error updating progress:", error);
@@ -513,7 +925,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const proposalId = parseInt(req.params.proposalId);
       const questions = await storage.getQuizQuestions(proposalId);
-      res.json(questions);
+      res.json(questions.map(({ correctAnswer: _correctAnswer, explanation: _explanation, ...question }) => question));
     } catch (error) {
       console.error("Error fetching quiz questions:", error);
       res.status(500).json({ message: "Failed to fetch quiz questions" });
@@ -523,17 +935,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/quiz/:proposalId/attempt', requireAuth, async (req: any, res) => {
     try {
       const userId = (req.user as { id: string }).id;
-      const proposalId = parseInt(req.params.proposalId);
-      const attemptData = insertQuizAttemptSchema.parse({ ...req.body, userId, proposalId });
-      
+      const proposalId = parseInt(req.params.proposalId, 10);
+      if (!Number.isFinite(proposalId)) {
+        return res.status(400).json({ message: "Invalid proposal id" });
+      }
+
+      const questions = await storage.getQuizQuestions(proposalId);
+      if (!questions.length) {
+        return res.status(409).json({ message: "Quiz non disponibile per questa proposta." });
+      }
+
+      const result = computeQuizResult(questions, req.body?.answers);
+      const attemptData = insertQuizAttemptSchema.parse({
+        userId,
+        proposalId,
+        answers: req.body?.answers,
+        score: result.score,
+        passed: result.passed,
+      });
+
       const attempt = await storage.createQuizAttempt(attemptData);
-      
+
       // Update progress if passed
       if (attempt.passed) {
         await storage.updateUserProgress(userId, proposalId, { hasPassedQuiz: true });
       }
-      
-      res.json(attempt);
+
+      res.json({ ...attempt, total: result.total });
     } catch (error) {
       console.error("Error creating quiz attempt:", error);
       res.status(500).json({ message: "Failed to create quiz attempt" });

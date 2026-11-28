@@ -6,6 +6,7 @@ import ProposalsList from "@/components/proposals-list";
 import PersonalDashboard from "@/components/personal-dashboard";
 import MobileNavigation from "@/components/mobile-navigation";
 import BillsIntro from "@/components/bills-intro";
+import CitizensWantCard from "@/components/citizens-want-card";
 import VotingHistoryCard from "@/components/voting-history-card";
 import type { Proposal } from "@shared/schema";
 
@@ -72,6 +73,8 @@ export default function Home() {
           userStats={userStats}
           afterHeader={<BillsIntro />}
         />
+
+        <CitizensWantCard />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
           <ProposalsList

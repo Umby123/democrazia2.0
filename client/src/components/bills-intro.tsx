@@ -6,6 +6,24 @@ import { Link } from "wouter";
 export default function BillsIntro() {
   return (
     <section className="mb-10">
+      <Card className="mb-6 border-institutional-200">
+        <CardContent className="p-6 text-center space-y-3">
+          <h2 className="text-xl font-bold text-slate-900">
+            Esprimi la tua opinione informata su DL e DDL
+          </h2>
+          <p className="text-sm text-slate-600">
+            Percorri il flusso informativo (chat e quiz) e poi vota: decreti legge o disegni di legge.
+          </p>
+          <div className="flex justify-center gap-2">
+            <Link href="/dl">
+              <Button variant="outline">Vai ai DL</Button>
+            </Link>
+            <Link href="/ddl">
+              <Button variant="outline">Vai ai DDL</Button>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="border-slate-200">
           <CardContent className="p-8 text-center space-y-5">

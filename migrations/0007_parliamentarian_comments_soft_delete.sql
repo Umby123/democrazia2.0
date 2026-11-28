@@ -1,0 +1,1 @@
+ALTER TABLE "parliamentarian_comments" ADD COLUMN "deleted_at" timestamp;

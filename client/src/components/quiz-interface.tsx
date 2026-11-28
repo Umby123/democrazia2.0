@@ -27,16 +27,9 @@ export default function QuizInterface({ proposalId, onQuizCompleted }: QuizInter
 
   const submitQuizMutation = useMutation({
     mutationFn: async (answers: number[]) => {
-      const score = answers.reduce((acc, answer, index) => {
-        return acc + (answer === questions[index]?.correctAnswer ? 1 : 0);
-      }, 0);
-      
-      const passed = score === questions.length; // Must get all questions correct
-      
+      // The server computes score and passed from stored questions.
       const response = await apiRequest("POST", `/api/quiz/${proposalId}/attempt`, {
         answers,
-        score,
-        passed,
       });
       return response.json();
     },

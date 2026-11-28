@@ -1,36 +1,10 @@
 import { Button } from "@/components/ui/button";
+import { buildPages } from "@shared/pagination";
 
 interface PaginationControlsProps {
   currentPage: number;
   totalPages: number;
   onPageChange: (page: number) => void;
-}
-
-type PageItem = number | "ellipsis";
-
-function buildPages(currentPage: number, totalPages: number): PageItem[] {
-  if (totalPages <= 7) {
-    return Array.from({ length: totalPages }, (_, i) => i + 1);
-  }
-
-  const pages: PageItem[] = [1];
-  const start = Math.max(2, currentPage - 1);
-  const end = Math.min(totalPages - 1, currentPage + 1);
-
-  if (start > 2) {
-    pages.push("ellipsis");
-  }
-
-  for (let i = start; i <= end; i += 1) {
-    pages.push(i);
-  }
-
-  if (end < totalPages - 1) {
-    pages.push("ellipsis");
-  }
-
-  pages.push(totalPages);
-  return pages;
 }
 
 export default function PaginationControls({
@@ -42,15 +16,16 @@ export default function PaginationControls({
     return null;
   }
 
-  const pages = buildPages(currentPage, totalPages);
+  const safePage = Math.min(Math.max(currentPage, 1), totalPages);
+  const pages = buildPages(safePage, totalPages);
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
       <Button
         variant="outline"
         size="sm"
-        onClick={() => onPageChange(Math.max(currentPage - 1, 1))}
-        disabled={currentPage === 1}
+        onClick={() => onPageChange(Math.max(safePage - 1, 1))}
+        disabled={safePage === 1}
       >
         Precedente
       </Button>
@@ -63,10 +38,10 @@ export default function PaginationControls({
         ) : (
           <Button
             key={page}
-            variant={page === currentPage ? "default" : "outline"}
+            variant={page === safePage ? "default" : "outline"}
             size="sm"
             onClick={() => onPageChange(page)}
-            className={page === currentPage ? "bg-institutional-500 hover:bg-institutional-600" : undefined}
+            className={page === safePage ? "bg-institutional-500 hover:bg-institutional-600" : undefined}
           >
             {page}
           </Button>
@@ -76,8 +51,8 @@ export default function PaginationControls({
       <Button
         variant="outline"
         size="sm"
-        onClick={() => onPageChange(Math.min(currentPage + 1, totalPages))}
-        disabled={currentPage === totalPages}
+        onClick={() => onPageChange(Math.min(safePage + 1, totalPages))}
+        disabled={safePage === totalPages}
       >
         Successiva
       </Button>

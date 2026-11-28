@@ -25,10 +25,16 @@ export default function MobileNavigation() {
           </button>
         </Link>
         
-        <button className="flex flex-col items-center py-2 px-1 text-slate-500 hover:text-slate-700 rounded-lg transition-colors">
-          <FileText className="h-5 w-5 mb-1" />
-          <span className="text-xs">Proposte</span>
-        </button>
+        <Link href="/proposte-cittadine">
+          <button className={`flex flex-col items-center py-2 px-1 rounded-lg transition-colors ${
+            isActive("/proposte-cittadine")
+              ? "text-institutional-500 bg-institutional-50"
+              : "text-slate-500 hover:text-slate-700"
+          }`}>
+            <FileText className="h-5 w-5 mb-1" />
+            <span className="text-xs">Proposte</span>
+          </button>
+        </Link>
         
         <button className="flex flex-col items-center py-2 px-1 text-slate-500 hover:text-slate-700 rounded-lg transition-colors">
           <BarChart3 className="h-5 w-5 mb-1" />

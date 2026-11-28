@@ -1,4 +1,6 @@
 import he from "he";
+import { detectCameraBillType, detectSenatoBillType, isActiveStatus } from "./classify";
+import { extractSparqlBindings } from "../parliamentarians/parse";
 
 const { decode } = he;
 
@@ -29,11 +31,8 @@ async function runSparqlQuery(endpoint: string, query: string): Promise<SparqlRo
     throw new Error(`SPARQL query failed: ${response.status} ${response.statusText}`);
   }
 
-  const data = (await response.json()) as {
-    results?: { bindings?: SparqlRow[] };
-  };
-
-  return data.results?.bindings ?? [];
+  const data: unknown = await response.json();
+  return extractSparqlBindings(data);
 }
 
 function parseCameraDate(value?: string) {
@@ -63,26 +62,6 @@ function parseSenatoDate(value?: string) {
   }
 
   return date;
-}
-
-const STATUS_EXCLUDE_TERMS = [
-  "approvato",
-  "conclus",
-  "decad",
-  "ritirat",
-  "respint",
-  "assorbit",
-  "archiviat",
-  "inammissibil",
-];
-
-function isActiveStatus(status?: string) {
-  if (!status) {
-    return true;
-  }
-
-  const normalized = status.toLowerCase();
-  return !STATUS_EXCLUDE_TERMS.some((term) => normalized.includes(term));
 }
 
 function normalizeTextValue(value: string) {
@@ -129,10 +108,7 @@ SELECT ?atto ?title ?identifier ?presentedAt ?officialUrl ?pdfUrl ?statusLabel ?
       : undefined;
     const lastActionAt = parseCameraDate(row.statusDate?.value);
     const presentedAt = parseCameraDate(row.presentedAt?.value);
-    const titleLower = title.toLowerCase();
-    const billType = titleLower.includes("decreto-legge") || titleLower.includes("decreto legge")
-      ? "DL"
-      : "DDL";
+    const billType = detectCameraBillType(title);
 
     return {
       source: "CAMERA",
@@ -174,7 +150,7 @@ SELECT ?ddl ?title ?code ?fase ?presentedAt ?status ?statusDate ?nature ?textUrn
     const presentedAt = parseSenatoDate(row.presentedAt?.value);
     const lastActionAt = parseSenatoDate(row.statusDate?.value);
     const nature = row.nature?.value;
-    const billType = nature?.toLowerCase().includes("conversione") ? "DL" : "DDL";
+    const billType = detectSenatoBillType(nature);
     const billCode = row.fase?.value || (row.code?.value ? `S.${row.code.value}` : undefined);
 
     return {

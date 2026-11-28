@@ -5,10 +5,12 @@ import {
   timestamp,
   jsonb,
   index,
+  uniqueIndex,
   serial,
   integer,
   boolean,
   decimal,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -200,6 +202,160 @@ export const billVoteReceipts = pgTable("bill_vote_receipts", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const parliamentarians = pgTable(
+  "parliamentarians",
+  {
+    id: serial("id").primaryKey(),
+    source: varchar("source").notNull(), // CAMERA | SENATO
+    externalId: varchar("external_id").notNull(),
+    chamber: varchar("chamber").notNull(), // camera | senato
+    legislature: integer("legislature").notNull(),
+    firstName: varchar("first_name"),
+    lastName: varchar("last_name"),
+    fullName: text("full_name").notNull(),
+    politicalGroup: text("political_group"),
+    constituency: text("constituency"),
+    role: varchar("role"),
+    photoUrl: text("photo_url"),
+    officialUrl: text("official_url"),
+    biography: text("biography"),
+    biographySource: text("biography_source"),
+    biographyLicense: varchar("biography_license"),
+    biographyUpdatedAt: timestamp("biography_updated_at"),
+    birthDate: varchar("birth_date", { length: 10 }),
+    birthPlace: text("birth_place"),
+    residence: text("residence"),
+    actsSyncedAt: timestamp("acts_synced_at"),
+    isActive: boolean("is_active").default(true).notNull(),
+    lastSeenAt: timestamp("last_seen_at"),
+    lastSyncedAt: timestamp("last_synced_at").defaultNow(),
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("parliamentarians_source_external_id_unique").on(
+      table.source,
+      table.externalId,
+    ),
+    index("parliamentarians_chamber_idx").on(table.chamber),
+    index("parliamentarians_last_name_idx").on(table.lastName),
+  ],
+);
+
+export const parliamentarianActs = pgTable(
+  "parliamentarian_acts",
+  {
+    id: serial("id").primaryKey(),
+    parliamentarianId: integer("parliamentarian_id")
+      .notNull()
+      .references(() => parliamentarians.id),
+    source: varchar("source").notNull(),
+    externalId: varchar("external_id").notNull(),
+    action: varchar("action").notNull(), // proposta | firma
+    title: text("title").notNull(),
+    actCode: varchar("act_code"),
+    presentedAt: timestamp("presented_at"),
+    officialUrl: text("official_url"),
+    license: varchar("license"),
+    fetchedAt: timestamp("fetched_at").defaultNow(),
+    createdAt: timestamp("created_at").defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("parliamentarian_acts_member_external_action_unique").on(
+      table.parliamentarianId,
+      table.externalId,
+      table.action,
+    ),
+    index("parliamentarian_acts_member_idx").on(table.parliamentarianId),
+  ],
+);
+
+export const parliamentarianComments = pgTable(
+  "parliamentarian_comments",
+  {
+    id: serial("id").primaryKey(),
+    parliamentarianId: integer("parliamentarian_id")
+      .notNull()
+      .references(() => parliamentarians.id),
+    userId: varchar("user_id").notNull().references(() => users.id),
+    parentCommentId: integer("parent_comment_id").references(
+      (): AnyPgColumn => parliamentarianComments.id,
+      { onDelete: "cascade" },
+    ),
+    body: text("body").notNull(),
+    deletedAt: timestamp("deleted_at"),
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  },
+  (table) => [
+    index("parliamentarian_comments_member_idx").on(table.parliamentarianId),
+    index("parliamentarian_comments_created_idx").on(table.createdAt),
+    index("parliamentarian_comments_parent_idx").on(table.parentCommentId),
+  ],
+);
+
+export const parliamentarianCommentVotes = pgTable(
+  "parliamentarian_comment_votes",
+  {
+    id: serial("id").primaryKey(),
+    commentId: integer("comment_id")
+      .notNull()
+      .references(() => parliamentarianComments.id),
+    userId: varchar("user_id").notNull().references(() => users.id),
+    value: varchar("value").notNull(), // approve | disapprove
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("parliamentarian_comment_votes_comment_user_unique").on(
+      table.commentId,
+      table.userId,
+    ),
+    index("parliamentarian_comment_votes_comment_idx").on(table.commentId),
+  ],
+);
+
+export const citizenProposals = pgTable(
+  "citizen_proposals",
+  {
+    id: serial("id").primaryKey(),
+    authorId: varchar("author_id").notNull().references(() => users.id),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    body: text("body").notNull(),
+    category: varchar("category").notNull(),
+    status: varchar("status").notNull().default("published"), // published | archived
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+    publishedAt: timestamp("published_at").defaultNow(),
+  },
+  (table) => [
+    index("citizen_proposals_author_idx").on(table.authorId),
+    index("citizen_proposals_created_idx").on(table.createdAt),
+  ],
+);
+
+export const citizenProposalVotes = pgTable(
+  "citizen_proposal_votes",
+  {
+    id: serial("id").primaryKey(),
+    proposalId: integer("proposal_id")
+      .notNull()
+      .references(() => citizenProposals.id),
+    userId: varchar("user_id").notNull().references(() => users.id),
+    voteType: varchar("vote_type").notNull(), // approve | reject | abstain
+    createdAt: timestamp("created_at").defaultNow(),
+    updatedAt: timestamp("updated_at").defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("citizen_proposal_votes_proposal_user_unique").on(
+      table.proposalId,
+      table.userId,
+    ),
+    index("citizen_proposal_votes_proposal_idx").on(table.proposalId),
+  ],
+);
+
 export const insertUserSchema = createInsertSchema(users).pick({
   email: true,
   firstName: true,
@@ -257,3 +413,12 @@ export type LocalCredential = typeof localCredentials.$inferSelect;
 export type InsertLocalCredential = typeof localCredentials.$inferInsert;
 export type Bill = typeof bills.$inferSelect;
 export type InsertBill = typeof bills.$inferInsert;
+export type Parliamentarian = typeof parliamentarians.$inferSelect;
+export type InsertParliamentarian = typeof parliamentarians.$inferInsert;
+export type ParliamentarianAct = typeof parliamentarianActs.$inferSelect;
+export type InsertParliamentarianAct = typeof parliamentarianActs.$inferInsert;
+export type ParliamentarianComment = typeof parliamentarianComments.$inferSelect;
+export type ParliamentarianCommentVote = typeof parliamentarianCommentVotes.$inferSelect;
+export type CitizenProposal = typeof citizenProposals.$inferSelect;
+export type InsertCitizenProposal = typeof citizenProposals.$inferInsert;
+export type CitizenProposalVote = typeof citizenProposalVotes.$inferSelect;
