@@ -48,6 +48,21 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 
+// The platform proxy forwards /apps/<slug>/ keeping the prefix. Strip it before
+// routing and static assets: otherwise every asset and API call under the
+// prefix falls through to the SPA catch-all and returns HTML (blank page).
+const APP_BASE_PATH = (process.env.APP_BASE_PATH ?? "/apps/democrazia-2-0").replace(/\/+$/, "");
+
+app.use((req, _res, next) => {
+  const url = req.url ?? "/";
+  if (url === APP_BASE_PATH) {
+    req.url = "/";
+  } else if (url.startsWith(`${APP_BASE_PATH}/`) || url.startsWith(`${APP_BASE_PATH}?`)) {
+    req.url = url.slice(APP_BASE_PATH.length);
+  }
+  next();
+});
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
