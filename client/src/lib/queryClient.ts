@@ -1,5 +1,11 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+export const APP_BASE_PATH = "/apps/democrazia-2-0";
+
+export function appPath(path: string) {
+  return `${APP_BASE_PATH}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
@@ -12,7 +18,8 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
-  const res = await fetch(url, {
+  const requestUrl = url.startsWith("http") ? url : appPath(url);
+  const res = await fetch(requestUrl, {
     method,
     headers: data ? { "Content-Type": "application/json" } : {},
     body: data ? JSON.stringify(data) : undefined,
@@ -33,8 +40,9 @@ export const getQueryFn: <T>(options: {
       ? queryKey.map((part) => String(part).replace(/(^\/|\/$)/g, "")).join("/")
       : String(queryKey);
     const normalizedUrl = url.startsWith("http") || url.startsWith("/") ? url : `/${url}`;
+    const requestUrl = normalizedUrl.startsWith("http") ? normalizedUrl : appPath(normalizedUrl);
 
-    const res = await fetch(normalizedUrl, {
+    const res = await fetch(requestUrl, {
       credentials: "include",
     });
 
